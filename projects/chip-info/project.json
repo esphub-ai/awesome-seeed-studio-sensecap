@@ -1,9 +1,0 @@
-{
-  "id": "67ac00c3-b3af-4ca0-87c7-7a29ea1fd9d6",
-  "name": "SenseCAP Indicator D1L for Meshtastic Chip Info",
-  "description": "Print the ESP32-S3 revision, physical flash size and radio features on the provisioning console.",
-  "boards": [
-    "seeed-studio/sensecap-indicator-d1l-for-meshtastic"
-  ],
-  "upstream": "https://github.com/espressif/esp-idf/blob/v5.5.4/examples/get-started/hello_world/main/hello_world_main.c"
-}

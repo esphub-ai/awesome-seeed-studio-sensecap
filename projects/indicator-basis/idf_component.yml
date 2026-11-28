@@ -1,0 +1,3 @@
+dependencies:
+  indicator_basis:
+    path: "${EH_PROJECT_DIR}/indicator_basis"
