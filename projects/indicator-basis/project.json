@@ -8,6 +8,18 @@
     "seeed-studio/sensecap-indicator-d1pro",
     "seeed-studio/sensecap-indicator-d1s"
   ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/clock.png"
+    },
+    {
+      "file": "images/settings.png"
+    }
+  ],
   "upstream": "https://github.com/Seeed-Solution/sensecap_indicator_esp32/tree/77edb8d2b9a92fc67965c1b2d4a838f0d09a1800/examples/indicator_basis",
   "tags": [
     "factory"
