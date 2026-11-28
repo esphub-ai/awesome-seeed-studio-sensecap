@@ -1,0 +1,4 @@
+dependencies:
+  espressif/led_strip: "==2.5.4"
+  espressif/button: "==3.2.3"
+  espressif/knob: "==0.1.4"

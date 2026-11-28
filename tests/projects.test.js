@@ -20,7 +20,7 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 function makeFakeAppBin({
   chipId = 9,
   version = "1.0.0",
-  projectName = "backlight",
+  projectName = "indicator-basis",
   idfVersion = "v5.5.4",
   elfShaHex = "ab".repeat(32),
   extraBytes = 64,
@@ -51,9 +51,8 @@ test("repository passes full manifest and entrypoint validation", async () => {
   const { sdk, projects } = await validateRepo();
   assert.match(sdk.tag, /^v\d+\.\d+\.\d+/);
   const expectedSlugs = [
-    "backlight",
-    "chip-info",
-    "rgb-blink",
+    "indicator-basis",
+    "knob-rgb",
   ];
   assert.equal(projects.length, expectedSlugs.length);
   const slugs = projects.map((p) => p.slug);
@@ -69,7 +68,7 @@ test("repository passes full manifest and entrypoint validation", async () => {
     }
     assert.equal(p.repo_path, `projects/${p.slug}`);
   }
-  assert.equal(totalTargets, 6);
+  assert.equal(totalTargets, 5);
 });
 
 test("detectImageContentType checks magic headers and extensions", () => {
@@ -85,13 +84,13 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
   const { projects } = await validateRepo();
   const all = projects.map((p) => ({ slug: p.slug, boards: p.boards }));
   const sha = "a".repeat(40);
-  const sample = all.find((p) => p.slug === "backlight");
+  const sample = all.find((p) => p.slug === "indicator-basis");
   assert.ok(sample);
 
   const initial = planBuilds({ allProjects: all, changedFiles: null, sha });
   assert.equal(initial.version, "a".repeat(12));
   assert.equal(initial.buildProjects.length, all.length);
-  assert.equal(initial.buildTargets.length, 6);
+  assert.equal(initial.buildTargets.length, 5);
   assert.equal(initial.publish, true);
 
   const singleEdit = planBuilds({
@@ -124,7 +123,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
     eventName: "pull_request",
     sha,
   });
-  assert.equal(sharedEdit.buildTargets.length, 6);
+  assert.equal(sharedEdit.buildTargets.length, 5);
 
   const boardFiltered = planBuilds({
     allProjects: all,
@@ -146,7 +145,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
     sha,
   });
   assert.equal(tagged.version, "1.2.3");
-  assert.equal(tagged.buildTargets.length, 6);
+  assert.equal(tagged.buildTargets.length, 5);
   assert.equal(tagged.publish, true);
 });
 
@@ -307,11 +306,11 @@ test("syncProjectMetadata and publishReleaseDir exercise EspHub /v1 publish flow
 
     const synced = await syncProjectMetadata({
       project: {
-        slug: "backlight",
+        slug: "indicator-basis",
         id: projectId,
         name: "Test Project",
         description: "Test description",
-        repo_path: "projects/backlight",
+        repo_path: "projects/indicator-basis",
         images: [
           {
             file: "cover.webp",
@@ -343,7 +342,7 @@ test("syncProjectMetadata and publishReleaseDir exercise EspHub /v1 publish flow
     await writeFile(
       join(distDir, "build.json"),
       JSON.stringify({
-        project_slug: "backlight",
+        project_slug: "indicator-basis",
         project_id: projectId,
         board_id: "seeed-studio/sensecap-indicator-d1",
         soc: "esp32s3",

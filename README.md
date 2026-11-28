@@ -17,9 +17,8 @@ EspHub projects and firmware examples for the **Seeed Studio SenseCAP** series (
 
 | Slug | Name | Boards | EspHub Project ID |
 |---|---|---|---|
-| `backlight` | SenseCAP Indicator Backlight | `seeed-studio/sensecap-indicator-d1`, `seeed-studio/sensecap-indicator-d1l`, `seeed-studio/sensecap-indicator-d1pro`, `seeed-studio/sensecap-indicator-d1s` | `f500d64a-14f4-4e1d-ba28-c319a65fa916` |
-| `chip-info` | SenseCAP Indicator D1L for Meshtastic Chip Info | `seeed-studio/sensecap-indicator-d1l-for-meshtastic` | `67ac00c3-b3af-4ca0-87c7-7a29ea1fd9d6` |
-| `rgb-blink` | SenseCAP Watcher W1-A RGB Blink | `seeed-studio/sensecap-watcher-w1-a` | `a2b8ca15-fa2f-4389-8435-dbd08a414ce5` |
+| `indicator-basis` | SenseCAP Indicator Basis | `seeed-studio/sensecap-indicator-d1`, `seeed-studio/sensecap-indicator-d1l`, `seeed-studio/sensecap-indicator-d1pro`, `seeed-studio/sensecap-indicator-d1s` | `f500d64a-14f4-4e1d-ba28-c319a65fa916` |
+| `knob-rgb` | SenseCAP Watcher Knob RGB | `seeed-studio/sensecap-watcher-w1-a` | `a2b8ca15-fa2f-4389-8435-dbd08a414ce5` |
 
 ## Local Validation & Build
 

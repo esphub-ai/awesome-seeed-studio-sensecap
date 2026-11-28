@@ -1,0 +1,49 @@
+diff --git a/components/sensecap-watcher/include/sensecap-watcher.h b/components/sensecap-watcher/include/sensecap-watcher.h
+index c4bb621..ee8ffe2 100644
+--- a/components/sensecap-watcher/include/sensecap-watcher.h
++++ b/components/sensecap-watcher/include/sensecap-watcher.h
+@@ -10,6 +10,10 @@
+ #include <time.h>
+ #include <sys/time.h>
+ #include "driver/gpio.h"
++#include "iot_button.h"
++#include "iot_knob.h"
++#include "led_strip.h"
++#ifndef ESPHUB_KNOB_RGB_ONLY
+ #include "driver/ledc.h"
+ #include "driver/i2c.h"
+ #include "driver/uart.h"
+@@ -18,9 +22,6 @@
+ #include "driver/rtc_io.h"
+ #include "esp_codec_dev.h"
+ #include "esp_codec_dev_defaults.h"
+-#include "iot_button.h"
+-#include "iot_knob.h"
+-#include "led_strip.h"
+ #include "led_strip_interface.h"
+ #include "esp_io_expander.h"
+ #include "esp_io_expander_pca95xx_16bit.h"
+@@ -39,6 +40,7 @@
+ #include "esp_sleep.h"
+ #include "sdmmc_cmd.h"
+ #include "sscma_client.h"
++#endif
+ 
+ /* SPI */
+ #define BSP_SPI2_HOST_SCLK (GPIO_NUM_4)
+@@ -261,6 +263,7 @@ extern "C" {
+     while (0)
+ #endif
+ 
++#ifndef ESPHUB_KNOB_RGB_ONLY
+ typedef struct
+ {
+     lvgl_port_cfg_t lvgl_port_cfg; /*!< LVGL port configuration */
+@@ -344,6 +347,7 @@ esp_codec_dev_handle_t bsp_codec_speaker_get(void);
+ esp_codec_dev_handle_t bsp_codec_microphone_get(void);
+ esp_err_t bsp_get_feed_data(bool is_get_raw_channel, int16_t *buffer, int buffer_len);
+ int bsp_get_feed_channel(void);
++#endif
+ 
+ #ifdef __cplusplus
+ }

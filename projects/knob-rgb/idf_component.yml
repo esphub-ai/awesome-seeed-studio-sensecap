@@ -1,0 +1,3 @@
+dependencies:
+  knob_rgb:
+    path: "${EH_PROJECT_DIR}/knob_rgb"

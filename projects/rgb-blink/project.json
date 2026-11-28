@@ -1,9 +1,0 @@
-{
-  "id": "a2b8ca15-fa2f-4389-8435-dbd08a414ce5",
-  "name": "SenseCAP Watcher W1-A RGB Blink",
-  "description": "Blink the onboard addressable LED on GPIO40 at low brightness.",
-  "boards": [
-    "seeed-studio/sensecap-watcher-w1-a"
-  ],
-  "upstream": "https://github.com/Seeed-Studio/SenseCAP-Watcher-Firmware/blob/8e37f7ccd3d836bb99f483e0f6e74e8252406644/examples/knob_rgb/main/knob_rgb.c"
-}
