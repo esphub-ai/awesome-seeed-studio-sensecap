@@ -62,5 +62,5 @@ idf_component_register(SRCS ${sources} PRIV_INCLUDE_DIRS ${includes}
 
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     target_add_binary_data(${COMPONENT_LIB} "${demo}/timeapi_cert.pem" TEXT)
-    target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-format -Wno-pointer-sign -Wno-discarded-qualifiers -Wno-unused-variable -Wno-unused-function -Wno-return-type)
+    target_compile_options(${COMPONENT_LIB} PRIVATE -w)
 endif()

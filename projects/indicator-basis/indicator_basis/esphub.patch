@@ -351,6 +351,18 @@ index 95b53f2..74978eb 100644
      default:
          break;
      }
+diff --git a/examples/indicator_basis/main/config.h b/examples/indicator_basis/main/config.h
+index 00c3b6c..87b7be8 100644
+--- a/examples/indicator_basis/main/config.h
++++ b/examples/indicator_basis/main/config.h
+@@ -9,6 +9,7 @@
+ #include "esp_system.h"
+ #include "esp_err.h"
+ #include "esp_log.h"
++#include "esp_event.h"
+ #include "esp_event_base.h"
+ #include "bsp_board.h"
+ 
 diff --git a/examples/indicator_basis/main/lv_port.c b/examples/indicator_basis/main/lv_port.c
 index da55768..4c31de8 100644
 --- a/examples/indicator_basis/main/lv_port.c
@@ -384,6 +396,19 @@ index da55768..4c31de8 100644
      /* Inform the graphics library that you are ready with the flushing */
      lv_disp_flush_ready(&disp_drv);
  
+diff --git a/examples/indicator_basis/main/main.c b/examples/indicator_basis/main/main.c
+index 5d20d7d..472a560 100644
+--- a/examples/indicator_basis/main/main.c
++++ b/examples/indicator_basis/main/main.c
+@@ -8,7 +8,7 @@
+ 
+ #include "indicator_model.h"
+ #include "indicator_view.h"
+-//#include "indicator_controller.h"
++#include "indicator_controller.h"
+ 
+ static const char *TAG = "app_main";
+ 
 diff --git a/examples/indicator_basis/main/model/indicator_btn.c b/examples/indicator_basis/main/model/indicator_btn.c
 index 21897dd..003e5ea 100644
 --- a/examples/indicator_basis/main/model/indicator_btn.c
@@ -410,11 +435,38 @@ index 21897dd..003e5ea 100644
      fflush(stdout);
      esp_restart();
  }
+diff --git a/examples/indicator_basis/main/model/indicator_display.c b/examples/indicator_basis/main/model/indicator_display.c
+index a684dd0..e8431dc 100644
+--- a/examples/indicator_basis/main/model/indicator_display.c
++++ b/examples/indicator_basis/main/model/indicator_display.c
+@@ -1,4 +1,5 @@
+ #include "indicator_display.h"
++#include "indicator_storage.h"
+ #include "freertos/semphr.h"
+ 
+ #include "driver/ledc.h"
+diff --git a/examples/indicator_basis/main/model/indicator_model.c b/examples/indicator_basis/main/model/indicator_model.c
+index 37a8c24..ddc8c68 100644
+--- a/examples/indicator_basis/main/model/indicator_model.c
++++ b/examples/indicator_basis/main/model/indicator_model.c
+@@ -1,5 +1,6 @@
+ #include "indicator_model.h"
+ #include "indicator_storage.h"
++#include "indicator_sensor.h"
+ #include "indicator_wifi.h"
+ #include "indicator_display.h"
+ #include "indicator_time.h"
 diff --git a/examples/indicator_basis/main/model/indicator_sensor.c b/examples/indicator_basis/main/model/indicator_sensor.c
-index 597fc77..3cf63c5 100644
+index 597fc77..5aebb88 100644
 --- a/examples/indicator_basis/main/model/indicator_sensor.c
 +++ b/examples/indicator_basis/main/model/indicator_sensor.c
-@@ -524,7 +524,7 @@ static void __sensor_history_data_update_callback(void* arg)
+@@ -1,4 +1,5 @@
+ #include "indicator_sensor.h"
++#include "indicator_storage.h"
+ #include "driver/uart.h"
+ #include "cobs.h"
+ #include "esp_timer.h"
+@@ -524,7 +525,7 @@ static void __sensor_history_data_update_callback(void* arg)
      }
  }
  
@@ -443,10 +495,16 @@ index e6e6942..90451eb 100644
  
  esp_err_t indicator_storage_write(char *p_key, void *p_data, size_t len)
 diff --git a/examples/indicator_basis/main/model/indicator_time.c b/examples/indicator_basis/main/model/indicator_time.c
-index ad05d7f..8d2bfe0 100644
+index ad05d7f..8e16ba1 100644
 --- a/examples/indicator_basis/main/model/indicator_time.c
 +++ b/examples/indicator_basis/main/model/indicator_time.c
-@@ -71,12 +71,16 @@ static void __time_set(time_t time)
+@@ -1,4 +1,5 @@
+ #include "indicator_time.h"
++#include "indicator_storage.h"
+ #include "esp_sntp.h"
+ #include "freertos/semphr.h"
+ #include<stdlib.h>
+@@ -71,12 +72,16 @@ static void __time_set(time_t time)
  
  static void __time_sync_enable(void)
  {
@@ -465,7 +523,7 @@ index ad05d7f..8d2bfe0 100644
  }
  
  static void __time_zone_set(struct view_data_time_cfg *p_cfg)
-@@ -143,7 +147,7 @@ static void __time_view_update_callback(void* arg)
+@@ -143,7 +148,7 @@ static void __time_view_update_callback(void* arg)
      }
  }
  
@@ -474,7 +532,7 @@ index ad05d7f..8d2bfe0 100644
  {
      const esp_timer_create_args_t timer_args = {
              .callback = &__time_view_update_callback,
-@@ -234,9 +238,9 @@ int indicator_time_init(void)
+@@ -234,9 +239,9 @@ int indicator_time_init(void)
  
      __time_cfg_restore();
  
@@ -728,11 +786,32 @@ index 1e56300..94cf1ad 100644
      }
  
      return 0;
+diff --git a/examples/indicator_basis/main/ui/ui.h b/examples/indicator_basis/main/ui/ui.h
+index a9589b9..d0879f1 100644
+--- a/examples/indicator_basis/main/ui/ui.h
++++ b/examples/indicator_basis/main/ui/ui.h
+@@ -10,7 +10,7 @@
+ extern "C" {
+ #endif
+ 
+-    #include "lvgl/lvgl.h"
++    #include "lvgl.h"
+ 
+ void up_Animation( lv_obj_t *TargetObject, int delay);
+ void ui_event_screen_time( lv_event_t * e);
 diff --git a/examples/indicator_basis/main/view/indicator_view.c b/examples/indicator_basis/main/view/indicator_view.c
-index e364060..f5d9197 100644
+index e364060..d20149d 100644
 --- a/examples/indicator_basis/main/view/indicator_view.c
 +++ b/examples/indicator_basis/main/view/indicator_view.c
-@@ -940,7 +940,7 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
+@@ -1,5 +1,7 @@
+ #include "indicator_view.h"
+ #include "indicator_wifi.h"
++#include "lv_port.h"
++#include <math.h>
+ 
+ #include "ui.h"
+ #include "ui_helpers.h"
+@@ -940,7 +942,7 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
              ESP_LOGI(TAG, "event: VIEW_EVENT_WIFI_ST");
              struct view_data_wifi_st *p_st = ( struct view_data_wifi_st *)event_data;
              
@@ -741,7 +820,7 @@ index e364060..f5d9197 100644
              //todo is_network
              if ( p_st->is_connected ) {
                  switch (wifi_rssi_level_get( p_st->rssi )) {
-@@ -961,13 +961,13 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
+@@ -961,13 +963,13 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
                  p_src = &ui_img_wifi_disconet_png;
              }
  
@@ -762,7 +841,7 @@ index e364060..f5d9197 100644
              break;
          }
          case VIEW_EVENT_WIFI_LIST: {
-@@ -986,7 +986,7 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
+@@ -986,7 +988,7 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
              bool have_password = true;
          
              if( p_list->is_connect) {
