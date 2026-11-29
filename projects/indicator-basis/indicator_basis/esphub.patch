@@ -555,7 +555,7 @@ index ad05d7f..8e16ba1 100644
      
      struct view_data_time_cfg cfg;
 diff --git a/examples/indicator_basis/main/model/indicator_wifi.c b/examples/indicator_basis/main/model/indicator_wifi.c
-index 1e56300..94cf1ad 100644
+index 1e56300..c7c4852 100644
 --- a/examples/indicator_basis/main/model/indicator_wifi.c
 +++ b/examples/indicator_basis/main/model/indicator_wifi.c
 @@ -1,4 +1,5 @@
@@ -587,6 +587,8 @@ index 1e56300..94cf1ad 100644
 +            st.is_network   = false;
 +            st.is_connecting = false;
 +            __wifi_st_set(&st);
++
++            esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_ST, &st, sizeof(struct view_data_wifi_st ), portMAX_DELAY);
  
 -            } else {
 -                
@@ -607,8 +609,6 @@ index 1e56300..94cf1ad 100644
 -                strcpy(msg.msg, "Connection failure");
 -                esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_CONNECT_RET, &msg, sizeof(msg), portMAX_DELAY);
 -            }
-+            esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_ST, &st, sizeof(struct view_data_wifi_st ), portMAX_DELAY);
-+
 +            struct view_data_wifi_connet_ret_msg msg;
 +            msg.ret = 1;
 +            strcpy(msg.msg, "Connection failure");
@@ -639,34 +639,54 @@ index 1e56300..94cf1ad 100644
      ESP_LOGI(TAG, " scan ap cont: %d", ap_count);
      
      for (int i = 0; (i < number) && (i < ap_count); i++) {
-@@ -167,68 +159,42 @@ static int __wifi_scan(wifi_ap_record_t *p_ap_info, uint16_t number)
+@@ -167,68 +159,53 @@ static int __wifi_scan(wifi_ap_record_t *p_ap_info, uint16_t number)
  
  static int __wifi_connect(const char *p_ssid, const char *p_password, int retry_num)
  {
 -    wifi_retry_max = retry_num; //todo
 -    s_retry_num =0;
--
++    wifi_retry_max = retry_num;
++    s_retry_num = 0;
++    _g_wifi_model.is_cfg = true;
++
++    struct view_data_wifi_st st = {0};
++    __wifi_st_get(&st);
++    bool was_connected = st.is_connected;
+ 
 -    wifi_config_t wifi_config = {0};
 -    strlcpy((char *)wifi_config.sta.ssid, p_ssid, sizeof(wifi_config.sta.ssid));
--    ESP_LOGI(TAG, "ssid: %s", p_ssid);
+     ESP_LOGI(TAG, "ssid: %s", p_ssid);
 -    if( p_password ) {
 -        ESP_LOGI(TAG, "password: %s", p_password);
 -        strlcpy((char *)wifi_config.sta.password, p_password, sizeof(wifi_config.sta.password));
 -        wifi_config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK; //todo
 -    } else {
 -        wifi_config.sta.threshold.authmode = WIFI_AUTH_OPEN;
--    }
++    if (eh_wifi_add(p_ssid, p_password ? p_password : "", false) != ESP_OK) {
++        struct view_data_wifi_connet_ret_msg msg = {0};
++        msg.ret = 1;
++        strlcpy(msg.msg, "Save failed", sizeof(msg.msg));
++        esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_CONNECT_RET, &msg, sizeof(msg), portMAX_DELAY);
++        return -1;
+     }
 -    wifi_config.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
 -
 -    esp_wifi_stop();
 -    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA) );
 -    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config) );
--
-+    wifi_retry_max = retry_num;
-+    s_retry_num = 0;
-     _g_wifi_model.is_cfg = true;
  
-     struct view_data_wifi_st st = {0};
+-    _g_wifi_model.is_cfg = true;
++    if (was_connected) {
++        // Already online: eh_wifi_add() saves the network for the next reconnect/reboot
++        // without disconnecting the current AP, so unblock the Wi-Fi screen immediately.
++        struct view_data_wifi_connet_ret_msg msg = {0};
++        msg.ret = 0;
++        strlcpy(msg.msg, "Network saved", sizeof(msg.msg));
++        esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_CONNECT_RET, &msg, sizeof(msg), portMAX_DELAY);
++        return 0;
++    }
+ 
+-    struct view_data_wifi_st st = {0};
      st.is_connected = false;
 -    st.is_connecting = false;
 +    st.is_connecting = true;
@@ -676,18 +696,8 @@ index 1e56300..94cf1ad 100644
 -    ESP_ERROR_CHECK(esp_wifi_start());
 -    //esp_wifi_connect();
 -    
-+    ESP_LOGI(TAG, "ssid: %s", p_ssid);
-+    if (!eh_wifi_join(p_ssid, p_password ? p_password : "", false)) {
-+        st.is_connecting = false;
-+        __wifi_st_set(&st);
-+        struct view_data_wifi_connet_ret_msg msg;
-+        msg.ret = 1;
-+        strcpy(msg.msg, "Connection failure");
-+        esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_CONNECT_RET, &msg, sizeof(msg), portMAX_DELAY);
-+        return -1;
-+    }
-+
-     ESP_LOGI(TAG, "connect...");
+-    ESP_LOGI(TAG, "connect...");
++    ESP_LOGI(TAG, "saved, waiting for SDK connect...");
 +    return 0;
  }
  
@@ -726,7 +736,7 @@ index 1e56300..94cf1ad 100644
  }
  
  static void __ping_end(esp_ping_handle_t hdl, void *args)
-@@ -324,20 +290,7 @@ static void __indicator_wifi_task(void *p_arg)
+@@ -324,20 +301,7 @@ static void __indicator_wifi_task(void *p_arg)
              }
  
          } else if(  _g_wifi_model.is_cfg && !st.is_connecting) {
@@ -748,7 +758,7 @@ index 1e56300..94cf1ad 100644
          }
  
      }
-@@ -443,15 +396,7 @@ int indicator_wifi_init(void)
+@@ -443,15 +407,7 @@ int indicator_wifi_init(void)
      
      xTaskCreate(&__indicator_wifi_task, "__indicator_wifi_task", 1024 * 5, NULL, 10, NULL);
  
@@ -765,7 +775,7 @@ index 1e56300..94cf1ad 100644
      esp_event_handler_instance_t instance_any_id;
      esp_event_handler_instance_t instance_got_ip;
      ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT,
-@@ -483,20 +428,16 @@ int indicator_wifi_init(void)
+@@ -483,20 +439,16 @@ int indicator_wifi_init(void)
                                                              VIEW_EVENT_BASE, VIEW_EVENT_SHUTDOWN, 
                                                              __view_event_handler, NULL, NULL));
  
