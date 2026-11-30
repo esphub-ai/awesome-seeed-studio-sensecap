@@ -98,6 +98,15 @@ index 97e4a95..83e6477 100644
 -                    VIEW_EVENT_VI_STOP, NULL, NULL, pdMS_TO_TICKS(10000));
 +                    VIEW_EVENT_VI_STOP, NULL, 0, pdMS_TO_TICKS(10000));
      } else if( vi_ctrl_args.vi_exit->count ){
+diff --git a/examples/factory_firmware/main/app/app_device_info.c b/examples/factory_firmware/main/app/app_device_info.c
+index 9befd03..f8bcade 100644
+--- a/examples/factory_firmware/main/app/app_device_info.c
++++ b/examples/factory_firmware/main/app/app_device_info.c
+@@ -95,3 +95,3 @@ static uint8_t EUI[8] = { 0 };
+ static uint8_t DEVCODE[8] = { 0 };
+-static uint8_t QRCODE[67] = { 0 };
++static uint8_t QRCODE[83] = { 0 };
+
 diff --git a/examples/factory_firmware/main/app/app_ota.c b/examples/factory_firmware/main/app/app_ota.c
 index 5064f68..9fb7d54 100644
 --- a/examples/factory_firmware/main/app/app_ota.c
