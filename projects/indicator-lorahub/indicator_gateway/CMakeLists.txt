@@ -1,0 +1,16 @@
+set(demo "$ENV{SENSECAP_SOURCE}/examples/indicator_lorahub/main")
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    file(GLOB_RECURSE sources "${demo}/*.c")
+    set_source_files_properties("${demo}/main.c" PROPERTIES COMPILE_DEFINITIONS app_main=indicator_lorahub_main)
+    set(includes "${demo}")
+    foreach(dir util storage display_ctrl button ui esp32_rp2040 wifi datetime sensor lorahub terminal lora_pkt)
+        list(APPEND includes "${demo}/${dir}")
+    endforeach()
+endif()
+idf_component_register(SRCS ${sources} PRIV_INCLUDE_DIRS ${includes}
+    PRIV_REQUIRES eh_agent lora liblorahub smtc_ral radio_drivers driver esp_wifi esp_netif esp_http_client
+        esp-tls esp_event esp_timer nvs_flash spiffs json lwip mbedtls pthread esp_driver_tsens)
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    target_add_binary_data(${COMPONENT_LIB} "${demo}/timeapi_cert.pem" TEXT)
+    target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=deprecated-declarations -Wno-error=format -Wno-error=return-type -Wno-error=unused-variable -Wno-error=unused-function)
+endif()

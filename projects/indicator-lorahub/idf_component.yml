@@ -1,0 +1,3 @@
+dependencies:
+  indicator_gateway:
+    path: "${EH_PROJECT_DIR}/indicator_gateway"

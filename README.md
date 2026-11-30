@@ -18,6 +18,7 @@ EspHub projects and firmware examples for the **Seeed Studio SenseCAP** series (
 | Slug | Name | Boards | EspHub Project ID |
 |---|---|---|---|
 | `indicator-basis` | SenseCAP Indicator Basis | `seeed-studio/sensecap-indicator-d1`, `seeed-studio/sensecap-indicator-d1l`, `seeed-studio/sensecap-indicator-d1pro`, `seeed-studio/sensecap-indicator-d1s` | `f500d64a-14f4-4e1d-ba28-c319a65fa916` |
+| `indicator-lorahub` | SenseCAP Indicator LoRaWAN Gateway | `seeed-studio/sensecap-indicator-d1l-for-meshtastic` | `4fa9766f-c885-43d1-bee0-47d3814cceaf` |
 | `knob-rgb` | SenseCAP Watcher Knob RGB | `seeed-studio/sensecap-watcher-w1-a` | `a2b8ca15-fa2f-4389-8435-dbd08a414ce5` |
 
 ## Local Validation & Build

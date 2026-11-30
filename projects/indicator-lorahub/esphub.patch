@@ -1,0 +1,977 @@
+diff --git a/components/bsp/include/bsp_board.h b/components/bsp/include/bsp_board.h
+index 0ea33bd..65e7327 100644
+--- a/components/bsp/include/bsp_board.h
++++ b/components/bsp/include/bsp_board.h
+@@ -11,7 +11,6 @@
+ #include "freertos/task.h"
+ #include "driver/gpio.h"
+ #include "driver/spi_master.h"
+-#include "driver/adc.h"
+ #include "esp_lcd_panel_io.h"
+ #include "esp_lcd_types.h"
+ #include "../codec/audio_hal.h"
+@@ -196,8 +195,8 @@ typedef struct {
+     esp_err_t (*init)(uint8_t i2c_addr);
+     esp_err_t (*set_direction)(uint8_t pin, bool is_output);
+     esp_err_t (*set_level)(uint8_t pin, bool level);
+-    esp_err_t (*read_output_pins)(uint8_t *pin_val);
+-    esp_err_t (*read_input_pins)(uint8_t *pin_val);
++    esp_err_t (*read_output_pins)(uint16_t *pin_val);
++    esp_err_t (*read_input_pins)(uint16_t *pin_val);
+     esp_err_t (*multi_write_start)(void);
+     esp_err_t (*multi_write_new_level)(int pin, bool new_level);
+     esp_err_t (*multi_write_end)(void);
+@@ -281,7 +280,7 @@ typedef struct {
+     bool TOUCH_WITH_HOME_BUTTON;
+ 
+     bool BSP_BUTTON_EN;
+-    adc1_channel_t BUTTON_ADC_CHAN; // only use for adc button
++    int BUTTON_ADC_CHAN; // only use for adc button
+     const board_button_t *BUTTON_TAB;
+     uint8_t BUTTON_TAB_LEN;
+ 
+diff --git a/components/bsp/src/boards/bsp_board.c b/components/bsp/src/boards/bsp_board.c
+index 60a24ea..4569a70 100644
+--- a/components/bsp/src/boards/bsp_board.c
++++ b/components/bsp/src/boards/bsp_board.c
+@@ -8,9 +8,6 @@
+ #include "esp_log.h"
+ #include "bsp_board.h"
+ #include "bsp_i2c.h"
+-#include "bsp_i2s.h"
+-#include "bsp_codec.h"
+-#include "esp32_s3_lcd_ev_board.h"
+ #include "sensecap_indicator_board.h"
+ 
+ static const char *TAG = "bsp boards";
+diff --git a/components/bsp/src/boards/sensecap_indicator_board.c b/components/bsp/src/boards/sensecap_indicator_board.c
+index e74bb54..04496a8 100644
+--- a/components/bsp/src/boards/sensecap_indicator_board.c
++++ b/components/bsp/src/boards/sensecap_indicator_board.c
+@@ -8,21 +8,16 @@
+ #include "esp_log.h"
+ #include "esp_check.h"
+ #include "bsp_board.h"
+-#include "bsp_led.h"
+-#include "bsp_i2s.h"
+ #include "bsp_i2c.h"
++#include "sx126x-board.h"
+ #include "button.h"
+ #include "bsp_btn.h"
+ #include "tca9535.h"
+-#include "ht8574.h"
+ #include "lcd_panel_config.h"
+ #include "bsp_lcd.h"
+ #include "../indev/indev.h"
+ #include "../indev/indev_tp.h"
+ 
+-#include "sx126x-board.h"
+-#include "bmp3xx.h"
+-
+ static const char *TAG = "board sensecap";
+ 
+ #define EXPANDER_IO_TP_RESET    7
+@@ -304,4 +299,3 @@ const board_res_desc_t *bsp_board_sensecap_indicator_get_res_desc(void)
+ {
+     return &g_board_lcd_evb_res;
+ }
+-
+diff --git a/components/bsp/src/indev/indev.c b/components/bsp/src/indev/indev.c
+index 2b8aa91..909afd9 100644
+--- a/components/bsp/src/indev/indev.c
++++ b/components/bsp/src/indev/indev.c
+@@ -10,7 +10,6 @@
+ #include "bsp_board.h"
+ #include "bsp_btn.h"
+ #include "indev.h"
+-#include "indev_hid.h"
+ #include "indev_tp.h"
+ #include "esp_err.h"
+ 
+@@ -25,9 +24,6 @@ static esp_err_t indev_init(indev_type_t indev)
+     case BSP_INDEV_BTN:
+         return ESP_OK; // button should be initialized before here
+         break;
+-    case BSP_INDEV_HID:
+-        return indev_hid_init_default();
+-        break;
+     default:
+         return ESP_ERR_INVALID_ARG;
+         break;
+@@ -70,7 +66,6 @@ esp_err_t indev_get_major_value(indev_data_t *data)
+ {
+     uint16_t x, y;
+     uint8_t tp_num, btn_val;
+-    indev_hid_state_t hid_indev_data;
+ 
+     static uint32_t err_cnt = 0;
+ 
+@@ -96,18 +91,6 @@ esp_err_t indev_get_major_value(indev_data_t *data)
+             }
+         }
+         break;
+-    case BSP_INDEV_HID:
+-        if (ESP_OK == indev_hid_get_value(&hid_indev_data)) {
+-            data->x = hid_indev_data.x;
+-            data->y = hid_indev_data.y;
+-            data->btn_val = hid_indev_data.btn_val;
+-            if (data->btn_val) {
+-                data->pressed = true;
+-            } else {
+-                data->pressed = false;
+-            }
+-        }
+-        break;
+     case BSP_INDEV_BTN:
+         data->btn_val = bsp_btn_get_state(BOARD_BTN_ID_PREV) << 2 | bsp_btn_get_state(BOARD_BTN_ID_ENTER) << 1 | bsp_btn_get_state(BOARD_BTN_ID_NEXT);
+         if (data->btn_val) {
+diff --git a/components/bsp/src/indev/indev_tp.c b/components/bsp/src/indev/indev_tp.c
+index b57ece5..a2d16b8 100644
+--- a/components/bsp/src/indev/indev_tp.c
++++ b/components/bsp/src/indev/indev_tp.c
+@@ -11,10 +11,6 @@
+ #include "esp_err.h"
+ 
+ #include "ft5x06.h"
+-#include "tt21100.h"
+-#include "gt1151.h"
+-#include "gt911.h"
+-#include "xpt2046.h"
+ 
+ static const char *TAG = "indev_tp";
+ typedef enum {
+@@ -85,29 +81,11 @@ esp_err_t indev_tp_init(void)
+     }
+ 
+     switch (tp_dev_list[tp_dev_id].dev_vendor) {
+-    case TP_VENDOR_TT:
+-        ret_val |= tt21100_tp_init();
+-        break;
+     case TP_VENDOR_FT:
+         ret_val |= ft5x06_init();
+         break;
+-    case TP_VENDOR_GOODIX:
+-        ret_val = gt1151_init(tp_dev_list[tp_dev_id].dev_addr);
+-        if (ESP_OK == ret_val) {
+-            tp_dev_id = 2;
+-            break;
+-        }
+-        ret_val = gt911_init(tp_dev_list[tp_dev_id].dev_addr);
+-        if (ESP_OK == ret_val) {
+-            tp_dev_id = 3;
+-            break;
+-        }
+-        break;
+-    case TP_VENDOR_XPT:
+-        ret_val |= xpt2046_init();
+-        xpt2046_calibration_run(true);
+-        break;
+     default:
++        ret_val = ESP_ERR_NOT_SUPPORTED;
+         break;
+     }
+ 
+@@ -131,36 +109,11 @@ esp_err_t indev_tp_read(uint8_t *tp_num, uint16_t *x, uint16_t *y, uint8_t *btn_
+         return ESP_FAIL;
+     }
+     esp_err_t ret_val = ESP_OK;
+-    uint16_t btn_signal = 0;
+-    touch_panel_points_t pos;
+ 
+     switch (tp_dev_list[tp_dev_id].dev_vendor) {
+-    case TP_VENDOR_TT:
+-        do {
+-            ret_val |= tt21100_tp_read();
+-        } while (tt21100_data_avaliable());
+-
+-        ret_val |= tt21100_get_touch_point(tp_num, x, y);
+-        ret_val |= tt21100_get_btn_val(btn_val, &btn_signal);
+-        break;
+     case TP_VENDOR_FT:
+         ret_val |= ft5x06_read_pos(tp_num, x, y);
+         break;
+-    case TP_VENDOR_GOODIX:
+-        if (0x14 == tp_dev_list[tp_dev_id].dev_addr) {
+-            *tp_num = gt1151_pos_read(x, y);
+-        } else if (0x5D == tp_dev_list[tp_dev_id].dev_addr) {
+-            *tp_num = gt911_pos_read(x, y);
+-        }
+-        ret_val = ESP_OK;
+-        break;
+-    case TP_VENDOR_XPT:
+-        xpt2046_sample(&pos);
+-        *tp_num = pos.point_num;
+-        *x = pos.curx[0];
+-        *y = pos.cury[0];
+-        ret_val = ESP_OK;
+-        break;
+     default:
+         return ESP_ERR_NOT_FOUND;
+         break;
+diff --git a/components/bsp/src/peripherals/bsp_btn.c b/components/bsp/src/peripherals/bsp_btn.c
+index 06c40b8..f6d7c79 100644
+--- a/components/bsp/src/peripherals/bsp_btn.c
++++ b/components/bsp/src/peripherals/bsp_btn.c
+@@ -7,7 +7,6 @@
+ #include <stdint.h>
+ #include "esp_check.h"
+ #include "bsp_board.h"
+-#include "driver/adc.h"
+ #include "esp_err.h"
+ #include "button.h"
+ 
+@@ -15,24 +14,6 @@ static const char *TAG = "bsp btn";
+ 
+ static button_handle_t *g_btn_handle = NULL;
+ 
+-static esp_err_t adc_button_init(button_handle_t *handle, size_t btn_id, adc1_channel_t adc_chanel, uint32_t voltage_err, const uint32_t voltage)
+-{
+-    esp_err_t ret_val = ESP_OK;
+-    button_config_t btn_cfg = {
+-        .type = BUTTON_TYPE_ADC,
+-        .adc_button_config = {
+-            .adc_channel = adc_chanel,
+-        },
+-    };
+-
+-    btn_cfg.adc_button_config.button_index = btn_id;
+-    btn_cfg.adc_button_config.min = voltage - voltage_err;
+-    btn_cfg.adc_button_config.max = voltage + voltage_err;
+-    *handle = button_create(&btn_cfg);
+-
+-    return ret_val;
+-}
+-
+ static esp_err_t gpio_btn_init(button_handle_t *handle, const gpio_num_t gpio, const bool active_level)
+ {
+     esp_err_t ret_val = ESP_OK;
+@@ -64,7 +45,7 @@ esp_err_t bsp_btn_init_default(void)
+         if (GPIO_NUM_NC != btn->io_num) {
+             ret = gpio_btn_init(&g_btn_handle[btn->id], btn->io_num, btn->active_level);
+         } else {
+-            ret = adc_button_init(&g_btn_handle[btn->id], btn->id, brd->BUTTON_ADC_CHAN, 150, btn->vol);
++            ret = ESP_ERR_NOT_SUPPORTED;
+         }
+     }
+     return ret;
+diff --git a/components/bsp/src/peripherals/bsp_lcd.c b/components/bsp/src/peripherals/bsp_lcd.c
+index d432aa6..f547c06 100644
+--- a/components/bsp/src/peripherals/bsp_lcd.c
++++ b/components/bsp/src/peripherals/bsp_lcd.c
+@@ -17,10 +17,7 @@
+ #include "freertos/FreeRTOS.h"
+ #include "freertos/semphr.h"
+ #include "freertos/task.h"
+-#include "rom/cache.h"
+ #include "soc/soc_memory_layout.h"
+-#include "lcd_panel_st7796.h"
+-#include "lcd_panel_st7789.h"
+ #include "sdkconfig.h"
+ 
+ static const char *TAG = "bsp_lcd";
+@@ -39,7 +36,7 @@ static void lcd_task(void *args);
+ 
+ #if CONFIG_LCD_LVGL_DIRECT_MODE
+ static bool (*lvgl_flush_is_end)(void) = NULL;
+-static bool (*lvgl_direct_mode_buf_copy)(void) = NULL;
++static void (*lvgl_direct_mode_buf_copy)(void) = NULL;
+ #endif
+ 
+ static void *p_user_data = NULL;
+@@ -80,7 +77,7 @@ static esp_err_t screen_clear(uint16_t color)
+ 
+ IRAM_ATTR static bool on_vsync_event(
+     esp_lcd_panel_handle_t panel,
+-    esp_lcd_rgb_panel_event_data_t *edata,
++    const esp_lcd_rgb_panel_event_data_t *edata,
+     void *user_ctx
+ )
+ {
+@@ -234,7 +231,7 @@ esp_err_t bsp_lcd_init(void)
+             },
+             .flags.fb_in_psram = 1,
+ #if CONFIG_LCD_AVOID_TEAR
+-            .flags.double_fb = 1,
++            .num_fbs = 2,
+             .flags.refresh_on_demand = 1,   // Mannually control refresh operation
+ #endif
+         };
+@@ -245,13 +242,6 @@ esp_err_t bsp_lcd_init(void)
+         esp_lcd_rgb_panel_register_event_callbacks(panel_handle, &cbs, NULL);
+     }
+ #endif
+-    if (LCD_IFACE_RGB != brd->LCD_IFACE) {
+-        if (strstr(brd->LCD_DISP_IC_STR, "st7789")) {
+-            ESP_ERROR_CHECK(lcd_new_panel_st7789(io_handle, &panel_config, &panel_handle));
+-        } else if (strstr(brd->LCD_DISP_IC_STR, "st7796")) {
+-            ESP_ERROR_CHECK(esp_lcd_new_panel_st7796(io_handle, &panel_config, &panel_handle));
+-        }
+-    }
+ 
+     ret_val |= esp_lcd_panel_reset(panel_handle);
+     ret_val |= esp_lcd_panel_init(panel_handle);
+@@ -271,7 +261,7 @@ esp_err_t bsp_lcd_init(void)
+ #endif
+ 
+ #if CONFIG_LCD_AVOID_TEAR
+-        esp_lcd_rgb_panel_get_frame_buffer(panel_handle, 2, &lcd_buf0, &lcd_buf1);
++        esp_lcd_rgb_panel_get_frame_buffer(panel_handle, 2, (void **)&lcd_buf0, (void **)&lcd_buf1);
+         trans_ready = xSemaphoreCreateBinary();
+         assert(trans_ready);
+         xSemaphoreGive(trans_ready);
+diff --git a/components/iot_button/include/button.h b/components/iot_button/include/button.h
+index 351aad9..686e87e 100644
+--- a/components/iot_button/include/button.h
++++ b/components/iot_button/include/button.h
+@@ -14,7 +14,6 @@
+ #ifndef _BUTTON_H_
+ #define _BUTTON_H_
+ 
+-#include "button_adc.h"
+ #include "button_gpio.h"
+ 
+ #ifdef __cplusplus
+@@ -57,7 +56,6 @@ typedef struct {
+     button_type_t type;                           /**< button type, The corresponding button configuration must be filled */
+     union {
+         button_gpio_config_t gpio_button_config; /**< gpio button configuration */
+-        button_adc_config_t adc_button_config;   /**< adc button configuration */
+     }; /**< button configuration */
+ } button_config_t;
+ 
+diff --git a/components/iot_button/iot_button.c b/components/iot_button/iot_button.c
+index 95b53f2..74978eb 100644
+--- a/components/iot_button/iot_button.c
++++ b/components/iot_button/iot_button.c
+@@ -221,12 +221,6 @@ button_handle_t button_create(const button_config_t *config)
+         BTN_CHECK(ESP_OK == ret, "gpio button init failed", NULL);
+         btn = button_create_com(cfg->active_level, button_gpio_get_key_level, (void *)cfg->gpio_num);
+     } break;
+-    case BUTTON_TYPE_ADC: {
+-        const button_adc_config_t *cfg = &(config->adc_button_config);
+-        ret = button_adc_init(cfg);
+-        BTN_CHECK(ESP_OK == ret, "adc button init failed", NULL);
+-        btn = button_create_com(1, button_adc_get_key_level, (void *)ADC_BUTTON_COMBINE(cfg->adc_channel, cfg->button_index));
+-    } break;
+ 
+     default:
+         ESP_LOGE(TAG, "Unsupported button type");
+@@ -246,9 +240,6 @@ esp_err_t button_delete(button_handle_t btn_handle)
+     case BUTTON_TYPE_GPIO:
+         ret = button_gpio_deinit((int)(btn->usr_data));
+         break;
+-    case BUTTON_TYPE_ADC:
+-        ret = button_adc_deinit(ADC_BUTTON_SPLIT_CHANNEL(btn->usr_data), ADC_BUTTON_SPLIT_INDEX(btn->usr_data));
+-        break;
+     default:
+         break;
+     }
+diff --git a/components/lora/sx126x_sensecap_board.c b/components/lora/sx126x_sensecap_board.c
+index d3418ac..f9fdf9c 100644
+--- a/components/lora/sx126x_sensecap_board.c
++++ b/components/lora/sx126x_sensecap_board.c
+@@ -217,7 +217,7 @@ spi_device_handle_t bsp_sx126x_spi_handle_get(void)
+ 
+ void SX126xIoIrqInit( DioIrqHandler dioIrq )
+ {
+-    g_dioIrq = (uint32_t *)dioIrq;
++    g_dioIrq = dioIrq;
+ 
+     static bool Ioirq_init_flag = false;
+     if( Ioirq_init_flag ){
+diff --git a/components/radio_drivers/sx126x_hal.c b/components/radio_drivers/sx126x_hal.c
+index d515314..3a72e17 100644
+--- a/components/radio_drivers/sx126x_hal.c
++++ b/components/radio_drivers/sx126x_hal.c
+@@ -210,12 +210,12 @@ void sx126x_hal_wait_on_busy( const void* context )
+     int                    gpio_state;
+ 
+ #if INDICATOR_LORAHUB
+-    uint16_t pin_val;
++    uint16_t pin_val = 0;
+     do
+     {
+-        esp_err_t ret = indicator_io_expander->read_input_pins(&pin_val);
++        ESP_ERROR_CHECK(indicator_io_expander->read_input_pins(&pin_val));
+         WAIT_US( 1 );
+-    } while( (pin_val & (0x01 << EXPANDER_IO_RADIO_BUSY)) == 1 );
++    } while( (pin_val & (0x01 << EXPANDER_IO_RADIO_BUSY)) != 0 );
+ #else
+     do
+     {
+diff --git a/examples/indicator_lorahub/main/button/indicator_btn.c b/examples/indicator_lorahub/main/button/indicator_btn.c
+index 8e564c2..88ef69a 100644
+--- a/examples/indicator_lorahub/main/button/indicator_btn.c
++++ b/examples/indicator_lorahub/main/button/indicator_btn.c
+@@ -1,3 +1,4 @@
++#include "nvs.h"
+ #include "indicator_btn.h"
+ #include "bsp_btn.h"
+ #include "esp_timer.h"
+@@ -26,7 +27,15 @@ __attribute__((weak)) bool indicator_display_st_get(void){
+ 
+ static void __factory_reset_callback(void* arg)
+ {
+-    ESP_ERROR_CHECK(nvs_flash_erase());
++    const char *names[] = {"indicator", "indicator_gw"};
++    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); ++i) {
++        nvs_handle_t handle;
++        if (nvs_open(names[i], NVS_READWRITE, &handle) == ESP_OK) {
++            ESP_ERROR_CHECK(nvs_erase_all(handle));
++            ESP_ERROR_CHECK(nvs_commit(handle));
++            nvs_close(handle);
++        }
++    }
+     fflush(stdout);
+     esp_restart();
+ }
+diff --git a/examples/indicator_lorahub/main/datetime/indicator_time_model.c b/examples/indicator_lorahub/main/datetime/indicator_time_model.c
+index a852c61..c205686 100644
+--- a/examples/indicator_lorahub/main/datetime/indicator_time_model.c
++++ b/examples/indicator_lorahub/main/datetime/indicator_time_model.c
+@@ -92,11 +92,11 @@ void time_model_init(void)
+ {
+     ESP_LOGI(TAG, "Initializing SNTP");
+     esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
+-    sntp_setservername(0, "pool.ntp.org");
+-    sntp_setservername(1, "cn.ntp.org.cn");
++    esp_sntp_setservername(0, "pool.ntp.org");
++    esp_sntp_setservername(1, "cn.ntp.org.cn");
+     esp_sntp_set_time_sync_notification_cb(time_sync_notification_cb);
+     esp_sntp_set_sync_interval(1000 * 15); // must be > 15000, 15000 means 15 seconds, default CONFIG_LWIP_SNTP_UPDATE_DELAY
+     esp_sntp_init();
+     set_time_zone("CST-8");
+     esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_TIME, NULL, 0, portMAX_DELAY); // Default 1900-01-01
+-}
+\ No newline at end of file
++}
+diff --git a/examples/indicator_lorahub/main/display_ctrl/indicator_display.c b/examples/indicator_lorahub/main/display_ctrl/indicator_display.c
+index fb641e2..dd26dbb 100644
+--- a/examples/indicator_lorahub/main/display_ctrl/indicator_display.c
++++ b/examples/indicator_lorahub/main/display_ctrl/indicator_display.c
+@@ -1,3 +1,4 @@
++#include "indicator_storage_nvs.h"
+ #include "indicator_display.h"
+ #include "freertos/semphr.h"
+ 
+diff --git a/examples/indicator_lorahub/main/indicator_model.c b/examples/indicator_lorahub/main/indicator_model.c
+index aaa800b..6067b5d 100644
+--- a/examples/indicator_lorahub/main/indicator_model.c
++++ b/examples/indicator_lorahub/main/indicator_model.c
+@@ -2,9 +2,6 @@
+ 
+ int indicator_model_init(void)
+ {
+-#ifdef INDICATOR_STORAGE_SPIFFS_H
+-    indicator_spiffs_init();
+-#endif
+ #ifdef INDICATOR_STORAGE_NVS_H
+     indicator_nvs_init();
+ #else
+@@ -48,4 +45,5 @@ int indicator_model_init(void)
+     indicator_terminal_init();
+ #endif
+ 
+-}
+\ No newline at end of file
++    return 0;
++}
+diff --git a/examples/indicator_lorahub/main/indicator_view.c b/examples/indicator_lorahub/main/indicator_view.c
+index 5bca249..37edee7 100644
+--- a/examples/indicator_lorahub/main/indicator_view.c
++++ b/examples/indicator_lorahub/main/indicator_view.c
+@@ -1,3 +1,4 @@
++#include "lv_port.h"
+ #include "indicator_enabler.h"
+ 
+ #include "ui.h"
+diff --git a/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.c b/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.c
+index f9bc3e7..51df2e6 100644
+--- a/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.c
++++ b/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.c
+@@ -50,8 +50,6 @@ License: Revised BSD License, see LICENSE.TXT file include in the project
+ #include <esp_wifi.h>
+ #include <esp_mac.h>
+ 
+-#include <wifi_provisioning/manager.h>
+-#include <wifi_provisioning/scheme_ble.h>
+ 
+ #include "indicator_lorahub.h"
+ #include "config_nvs.h"
+@@ -193,7 +191,7 @@ static int lorahub_log_display(uint8_t level, const char *fmt, ...)
+ 
+     va_list args;
+     va_start(args, fmt);
+-    n = vsnprintf(log.data, sizeof(log.data), fmt, args);
++    n = vsnprintf((char *)log.data, sizeof(log.data), fmt, args);
+     if (n > (int)sizeof(log.data)) {
+         n = sizeof(log.data);
+     }
+@@ -255,7 +253,7 @@ static int parse_radio_configuration( void )
+     /* Get configuration from NVS */
+     printf( "Opening Non-Volatile Storage (NVS) handle for reading... " );
+     nvs_handle_t my_handle;
+-    err = nvs_open( "storage", NVS_READONLY, &my_handle );
++    err = nvs_open( "indicator_gw", NVS_READONLY, &my_handle );
+     if( err != ESP_OK )
+     {
+         printf( "Error (%s) opening NVS handle!\n", esp_err_to_name( err ) );
+@@ -412,7 +410,7 @@ static int parse_gateway_configuration( void )
+     /* Get configuration from NVS */
+     printf( "Opening Non-Volatile Storage (NVS) handle for reading... " );
+     nvs_handle_t my_handle;
+-    err = nvs_open( "storage", NVS_READONLY, &my_handle );
++    err = nvs_open( "indicator_gw", NVS_READONLY, &my_handle );
+     if( err != ESP_OK )
+     {
+         printf( "Error (%s) opening NVS handle!\n", esp_err_to_name( err ) );
+diff --git a/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.h b/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.h
+index 839a0b2..fad240b 100644
+--- a/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.h
++++ b/examples/indicator_lorahub/main/lora_pkt/pkt_fwd.h
+@@ -34,6 +34,8 @@ License: Revised BSD License, see LICENSE.TXT file include in the project
+ 
+ int launch_pkt_fwd( temperature_sensor_handle_t temperature_sensor );
+ 
++int wifi_get_mac_address(uint8_t mac_address[6]);
++
+ #endif  // _PKTFWD_H
+ 
+ /* --- EOF ------------------------------------------------------------------ */
+\ No newline at end of file
+diff --git a/examples/indicator_lorahub/main/lorahub/indicator_lorahub.c b/examples/indicator_lorahub/main/lorahub/indicator_lorahub.c
+index cc47708..532c305 100644
+--- a/examples/indicator_lorahub/main/lorahub/indicator_lorahub.c
++++ b/examples/indicator_lorahub/main/lorahub/indicator_lorahub.c
+@@ -141,7 +141,7 @@ static void __view_event_handler(void *handler_args, esp_event_base_t base, int3
+         case VIEW_EVENT_LORAHUB_REBOOT:{
+             ESP_LOGI(TAG, "VIEW_EVENT_LORAHUB_REBOOT");
+ 
+-            indicator_spiffs_deinit();
++            // Gateway configuration is stored in NVS.
+             vTaskDelay(pdMS_TO_TICKS(20));
+             esp_restart();
+ 
+@@ -177,7 +177,7 @@ static esp_err_t lorahub_cfg_get(void)
+     /* Get configuration from NVS */
+     printf( "Opening Non-Volatile Storage (NVS) handle for reading... " );
+     nvs_handle_t my_handle;
+-    err = nvs_open( "storage", NVS_READONLY, &my_handle );
++    err = nvs_open( "indicator_gw", NVS_READONLY, &my_handle );
+     if( err != ESP_OK )
+     {
+         ESP_LOGW( TAG, "Error (%s) opening NVS handle!\n", esp_err_to_name( err ) );
+@@ -267,7 +267,7 @@ static esp_err_t lorahub_cfg_set( void )
+     nvs_handle_t my_handle;
+ 
+     printf( "Opening Non-Volatile Storage (NVS) handle for writing... " );
+-    err = nvs_open( "storage", NVS_READWRITE, &my_handle );
++    err = nvs_open( "indicator_gw", NVS_READWRITE, &my_handle );
+     if( err != ESP_OK )
+     {
+         printf( "Error (%s) opening NVS handle!\n", esp_err_to_name( err ) );
+@@ -439,4 +439,4 @@ int indicator_lorahub_init(void)
+ 
+ 
+     return 0;
+-}
+\ No newline at end of file
++}
+diff --git a/examples/indicator_lorahub/main/lorahub/indicator_lorahub.h b/examples/indicator_lorahub/main/lorahub/indicator_lorahub.h
+index ca7f983..d6ff377 100644
+--- a/examples/indicator_lorahub/main/lorahub/indicator_lorahub.h
++++ b/examples/indicator_lorahub/main/lorahub/indicator_lorahub.h
+@@ -17,6 +17,9 @@ typedef enum
+     LRHB_ERROR_UNKNOWN,
+ } lorahub_error_t;
+ 
++int indicator_lorahub_init(void);
++void view_lorawan_init(void);
++
+ void wait_on_error( lorahub_error_t error, int line );
+ 
+ #ifdef __cplusplus
+diff --git a/examples/indicator_lorahub/main/lorahub/lorawan_view.c b/examples/indicator_lorahub/main/lorahub/lorawan_view.c
+index 0d35ee2..30667d0 100644
+--- a/examples/indicator_lorahub/main/lorahub/lorawan_view.c
++++ b/examples/indicator_lorahub/main/lorahub/lorawan_view.c
+@@ -19,6 +19,7 @@
+  *
+  * @note This file is part of the LoRaWAN application developed for Seeed Studio.
+  */
++#include "lv_port.h"
+ #include "indicator_lorahub.h"
+ #include "ui.h"
+ #include "view_pages.h"
+diff --git a/examples/indicator_lorahub/main/lv_port.c b/examples/indicator_lorahub/main/lv_port.c
+index a20e21e..c6ed2e3 100644
+--- a/examples/indicator_lorahub/main/lv_port.c
++++ b/examples/indicator_lorahub/main/lv_port.c
+@@ -36,7 +36,7 @@ static TaskHandle_t lvgl_task_handle;
+ 
+ static void lv_port_disp_init(void);
+ static void lv_port_indev_init(void);
+-static bool lv_port_flush_ready(void);
++static bool lv_port_flush_ready(void *arg);
+ static bool lv_port_flush_is_last(void);
+ static IRAM_ATTR void touchpad_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data);
+ static void disp_flush(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p);
+@@ -77,7 +77,7 @@ void lv_port_sem_give(void)
+  * @return true Call `portYIELD_FROM_ISR()` after esp-lcd ISR return.
+  * @return false Do nothing after esp-lcd ISR return.v
+  */
+-static bool lv_port_flush_ready(void)
++static bool lv_port_flush_ready(void *arg)
+ {
+     /* Inform the graphics library that you are ready with the flushing */
+     lv_disp_flush_ready(&disp_drv);
+diff --git a/examples/indicator_lorahub/main/sensor/indicator_sensor_view.c b/examples/indicator_lorahub/main/sensor/indicator_sensor_view.c
+index 8ec6ffa..198e77b 100644
+--- a/examples/indicator_lorahub/main/sensor/indicator_sensor_view.c
++++ b/examples/indicator_lorahub/main/sensor/indicator_sensor_view.c
+@@ -1,3 +1,4 @@
++#include "lv_port.h"
+ #include "indicator_sensor.h"
+ 
+ #include "view_data.h"
+diff --git a/examples/indicator_lorahub/main/storage/indicator_storage_nvs.c b/examples/indicator_lorahub/main/storage/indicator_storage_nvs.c
+index a257adb..ff87513 100644
+--- a/examples/indicator_lorahub/main/storage/indicator_storage_nvs.c
++++ b/examples/indicator_lorahub/main/storage/indicator_storage_nvs.c
+@@ -5,12 +5,7 @@
+ 
+ int indicator_nvs_init(void)
+ {
+-    // ESP_ERROR_CHECK(nvs_flash_erase());
+-    esp_err_t ret = nvs_flash_init();
+-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+-        ESP_ERROR_CHECK(nvs_flash_erase());
+-        ret = nvs_flash_init();
+-    }
++    return nvs_flash_init();
+ }
+ 
+ esp_err_t indicator_nvs_write(char *p_key, void *p_data, size_t len)
+diff --git a/examples/indicator_lorahub/main/terminal/terminal_view.c b/examples/indicator_lorahub/main/terminal/terminal_view.c
+index d497ed0..8b2edce 100644
+--- a/examples/indicator_lorahub/main/terminal/terminal_view.c
++++ b/examples/indicator_lorahub/main/terminal/terminal_view.c
+@@ -9,6 +9,7 @@
+  * @copyright © 2023, Seeed Studio
+  */
+ 
++#include "lv_port.h"
+ #include "esp_log.h"
+ #include "esp_event.h"
+ #include "view_data.h"
+@@ -82,7 +83,7 @@ void addLogLineImpl(struct indicator_terminal *terminal, const char *logLine, lv
+ 
+     if ((lv_obj_get_child_cnt(terminal->container) >= MAX_TERMINAL_LOG_COUNT)) // if (lv_obj_get_child_cnt(container) >= MAX_LOG_COUNT)
+     {
+-        lv_obj_t *firstChild = lv_obj_get_child(terminal->container, NULL);
++        lv_obj_t *firstChild = lv_obj_get_child(terminal->container, 0);
+         if (firstChild != NULL) {
+             lv_obj_del(firstChild);
+         }
+@@ -183,7 +184,7 @@ static void __view_event_handler(void *arg, esp_event_base_t event_base, int32_t
+ 
+         char log_line[128];
+         memset(log_line, 0, sizeof(log_line));
+-        strcpy(log_line, log_info->data);
++        snprintf(log_line, sizeof(log_line), "%.*s", (int)sizeof(log_info->data), (const char *)log_info->data);
+         switch (log_info->level) {
+             case LORAHUB_LOG_LEVEL_INFO:
+                 color = lv_color_hex(COLOR_INFO);
+diff --git a/examples/indicator_lorahub/main/ui/screens/ui_ScreenLoRaWAN.c b/examples/indicator_lorahub/main/ui/screens/ui_ScreenLoRaWAN.c
+index a926ad6..04c5df3 100644
+--- a/examples/indicator_lorahub/main/ui/screens/ui_ScreenLoRaWAN.c
++++ b/examples/indicator_lorahub/main/ui/screens/ui_ScreenLoRaWAN.c
+@@ -217,8 +217,7 @@ void ui_ScreenLoRaWAN_screen_init(void)
+     lv_obj_set_align(ui_NumInterval, LV_ALIGN_CENTER);
+     lv_obj_set_flex_flow(ui_NumInterval, LV_FLEX_FLOW_ROW);
+     lv_obj_set_flex_align(ui_NumInterval, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+-    if("1234567890" == "") lv_textarea_set_accepted_chars(ui_NumInterval, NULL);
+-    else lv_textarea_set_accepted_chars(ui_NumInterval, "1234567890");
++    lv_textarea_set_accepted_chars(ui_NumInterval, "1234567890");
+     lv_textarea_set_max_length(ui_NumInterval, 4);
+     lv_textarea_set_text(ui_NumInterval, "1");
+     lv_textarea_set_placeholder_text(ui_NumInterval, "1");
+diff --git a/examples/indicator_lorahub/main/ui/ui.h b/examples/indicator_lorahub/main/ui/ui.h
+index bc68e01..4bc27fd 100644
+--- a/examples/indicator_lorahub/main/ui/ui.h
++++ b/examples/indicator_lorahub/main/ui/ui.h
+@@ -10,7 +10,7 @@
+ extern "C" {
+ #endif
+ 
+-#include "lvgl/lvgl.h"
++#include "lvgl.h"
+ 
+ #include "ui_helpers.h"
+ #include "components/ui_comp.h"
+diff --git a/examples/indicator_lorahub/main/ui/ui_events.c b/examples/indicator_lorahub/main/ui/ui_events.c
+index 76b9a6c..418c78c 100644
+--- a/examples/indicator_lorahub/main/ui/ui_events.c
++++ b/examples/indicator_lorahub/main/ui/ui_events.c
+@@ -3,6 +3,8 @@
+ // LVGL version: 8.3.3
+ // Project name: indicator_lorahub
+ 
++#include <stdio.h>
++#include <stdlib.h>
+ #include "ui.h"
+ #include "view_pages.h"
+ 
+@@ -191,11 +193,11 @@ void lorahub_textarea_event(lv_event_t * e)
+     {
+         if(target == objects.btnreboot)
+         {
+-            esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_LORAHUB_REBOOT, NULL, NULL, portMAX_DELAY);
++            esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_LORAHUB_REBOOT, NULL, 0, portMAX_DELAY);
+         }
+         if(target == objects.btnconfigure)
+         {
+-            esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_LORAHUB_CONFIGURE, NULL, NULL, portMAX_DELAY);
++            esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_LORAHUB_CONFIGURE, NULL, 0, portMAX_DELAY);
+         }
+     }
+ }
+\ No newline at end of file
+diff --git a/examples/indicator_lorahub/main/ui/ui_helpers.c b/examples/indicator_lorahub/main/ui/ui_helpers.c
+index 527e7bd..1398d5c 100644
+--- a/examples/indicator_lorahub/main/ui/ui_helpers.c
++++ b/examples/indicator_lorahub/main/ui/ui_helpers.c
+@@ -24,7 +24,7 @@ void _ui_dropdown_set_property(lv_obj_t * target, int id, int val)
+     if(id == _UI_DROPDOWN_PROPERTY_SELECTED) lv_dropdown_set_selected(target, val);
+ }
+ 
+-void _ui_image_set_property(lv_obj_t * target, int id, uint8_t * val)
++void _ui_image_set_property(lv_obj_t * target, int id, const void * val)
+ {
+     if(id == _UI_IMAGE_PROPERTY_IMAGE) lv_img_set_src(target, val);
+ }
+diff --git a/examples/indicator_lorahub/main/ui/ui_helpers.h b/examples/indicator_lorahub/main/ui/ui_helpers.h
+index 647f790..d27dfd1 100644
+--- a/examples/indicator_lorahub/main/ui/ui_helpers.h
++++ b/examples/indicator_lorahub/main/ui/ui_helpers.h
+@@ -27,7 +27,7 @@ void _ui_basic_set_property(lv_obj_t * target, int id, int val);
+ void _ui_dropdown_set_property(lv_obj_t * target, int id, int val);
+ 
+ #define _UI_IMAGE_PROPERTY_IMAGE 0
+-void _ui_image_set_property(lv_obj_t * target, int id, uint8_t * val);
++void _ui_image_set_property(lv_obj_t * target, int id, const void * val);
+ 
+ #define _UI_LABEL_PROPERTY_TEXT 0
+ void _ui_label_set_property(lv_obj_t * target, int id, const char * val);
+diff --git a/examples/indicator_lorahub/main/ui/view_pages.h b/examples/indicator_lorahub/main/ui/view_pages.h
+index 3bf36e7..b93ae1d 100644
+--- a/examples/indicator_lorahub/main/ui/view_pages.h
++++ b/examples/indicator_lorahub/main/ui/view_pages.h
+@@ -1,7 +1,7 @@
+ #ifndef VIEW_PAGES_H
+ #define VIEW_PAGES_H
+ 
+-#include <lvgl/lvgl.h>
++#include <lvgl.h>
+ #include "ui/ui.h"
+ 
+ #ifdef __cplusplus
+diff --git a/examples/indicator_lorahub/main/view_data.h b/examples/indicator_lorahub/main/view_data.h
+index 681fbf8..681f671 100644
+--- a/examples/indicator_lorahub/main/view_data.h
++++ b/examples/indicator_lorahub/main/view_data.h
+@@ -7,7 +7,7 @@
+ #include "esp_system.h"
+ #include "esp_err.h"
+ #include "esp_log.h"
+-#include "esp_event_base.h"
++#include "esp_event.h"
+ #include "bsp_board.h"
+ 
+ #include "freertos/FreeRTOS.h"
+@@ -33,21 +33,21 @@ struct view_data_wifi_st
+     bool   is_connected;
+     bool   is_connecting;
+     bool   is_network;  //is connect network
+-    char   ssid[32];
++    char   ssid[33];
+     int8_t rssi;
+ };
+ 
+ 
+ struct view_data_wifi_config
+ {
+-    char    ssid[32];
+-    uint8_t password[64];
++    char    ssid[33];
++    char    password[65];
+     bool    have_password;
+ };
+ 
+ struct view_data_wifi_item
+ {
+-    char   ssid[32];
++    char   ssid[33];
+     bool   auth_mode;
+     int8_t rssi;
+ };
+diff --git a/examples/indicator_lorahub/main/wifi/indicator_wifi_model.c b/examples/indicator_lorahub/main/wifi/indicator_wifi_model.c
+index 909427a..050d689 100644
+--- a/examples/indicator_lorahub/main/wifi/indicator_wifi_model.c
++++ b/examples/indicator_lorahub/main/wifi/indicator_wifi_model.c
+@@ -11,6 +11,7 @@
+ #include "lwip/netdb.h"
+ #include "lwip/sockets.h"
+ #include "esp_event.h"
++#include "eh_agent.h"
+ #include "ping/ping_sock.h"
+ 
+ 
+@@ -171,11 +172,11 @@ static int __wifi_connect(const char *p_ssid, const char *p_password, int retry_
+     s_retry_num =0;
+ 
+     wifi_config_t wifi_config = {0};
+-    strlcpy((char *)wifi_config.sta.ssid, p_ssid, sizeof(wifi_config.sta.ssid));
++    memcpy(wifi_config.sta.ssid, p_ssid, strnlen(p_ssid, sizeof(wifi_config.sta.ssid)));
+     ESP_LOGI(TAG, "ssid: %s", p_ssid);
+     if( p_password ) {
+-        ESP_LOGI(TAG, "password: %s", p_password);
+-        strlcpy((char *)wifi_config.sta.password, p_password, sizeof(wifi_config.sta.password));
++
++        memcpy(wifi_config.sta.password, p_password, strnlen(p_password, sizeof(wifi_config.sta.password)));
+         wifi_config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK; //todo
+     } else {
+         wifi_config.sta.threshold.authmode = WIFI_AUTH_OPEN;
+@@ -379,14 +380,14 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
+ 
+                 is_exist = false;
+                 for( int j = 0; j < list_cnt; j++ ) {
+-                    if(strcmp(list.aps[j].ssid, ap_info[i].ssid) == 0) {
++                    if(strcmp(list.aps[j].ssid, (const char *)ap_info[i].ssid) == 0) {
+                         ESP_LOGI(TAG, "list exit ap:%s", ap_info[i].ssid);
+                         is_exist = true;
+                         break;
+                     }
+                 }
+                 if(!is_exist) {
+-                    strcpy(list.aps[list_cnt].ssid, ap_info[i].ssid);
++                    strlcpy(list.aps[list_cnt].ssid, (const char *)ap_info[i].ssid, sizeof(list.aps[list_cnt].ssid));
+                     list.aps[list_cnt].rssi = ap_info[i].rssi;
+                     if( ap_info[i].authmode == WIFI_AUTH_OPEN) {
+                         list.aps[list_cnt].auth_mode = false;
+@@ -445,7 +446,7 @@ int indicator_wifi_init(void)
+ 
+ 
+     ESP_ERROR_CHECK(esp_netif_init());
+-    ESP_ERROR_CHECK(esp_event_loop_create_default());
++    // eh_agent_start() created the default event loop.
+ 
+     esp_netif_create_default_wifi_sta();
+ 
+@@ -483,8 +484,18 @@ int indicator_wifi_init(void)
+                                                             VIEW_EVENT_BASE, VIEW_EVENT_SHUTDOWN, 
+                                                             __view_event_handler, NULL, NULL));
+ 
+-    wifi_config_t wifi_cfg;
+-    esp_wifi_get_config(WIFI_IF_STA, &wifi_cfg);
++    wifi_config_t wifi_cfg = {0};
++    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
++    ESP_ERROR_CHECK(esp_wifi_get_config(WIFI_IF_STA, &wifi_cfg));
++    if (!wifi_cfg.sta.ssid[0]) {
++        eh_wifi_config_t saved = {0};
++        if (eh_wifi_list(&saved, 1) > 0) {
++            memcpy(wifi_cfg.sta.ssid, saved.ssid, strnlen(saved.ssid, sizeof(wifi_cfg.sta.ssid)));
++            memcpy(wifi_cfg.sta.password, saved.password, strnlen(saved.password, sizeof(wifi_cfg.sta.password)));
++            ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_cfg));
++        }
++        memset(&saved, 0, sizeof(saved));
++    }
+    
+     if (strlen((const char *) wifi_cfg.sta.ssid)) {
+         _g_wifi_model.is_cfg = true;
+diff --git a/examples/indicator_lorahub/main/wifi/indicator_wifi_view.c b/examples/indicator_lorahub/main/wifi/indicator_wifi_view.c
+index a160c16..a91f6fd 100644
+--- a/examples/indicator_lorahub/main/wifi/indicator_wifi_view.c
++++ b/examples/indicator_lorahub/main/wifi/indicator_wifi_view.c
+@@ -1,3 +1,5 @@
++#include "indicator_util.h"
++#include "lv_port.h"
+ #include "indicator_wifi.h"
+ #include "ui.h"
+ 
+@@ -20,7 +22,7 @@ static lv_obj_t *password_kb;
+ static lv_obj_t *ui_password_input;
+ static lv_obj_t *ui_wifi_connect_ret;
+ 
+-static char __g_cur_wifi_ssid[32];
++static char __g_cur_wifi_ssid[33];
+ 
+ static uint8_t password_ready = false;
+ 
+@@ -50,12 +52,12 @@ static void event_wifi_connect_join(lv_event_t *e)
+     lv_event_code_t code = lv_event_get_code(e);
+     lv_obj_t       *ta   = lv_event_get_target(e);
+     if (code == LV_EVENT_CLICKED) {
+-        struct view_data_wifi_config cfg;
++        struct view_data_wifi_config cfg = {0};
+ 
+         if (password_kb != NULL) {
+             cfg.have_password    = true;
+             const char *password = lv_textarea_get_text(ui_password_input);
+-            strncpy((char *)cfg.password, password, sizeof(cfg.ssid));
++            strlcpy(cfg.password, password, sizeof(cfg.password));
+ 
+             ESP_LOGI(TAG, "lv_obj_del: password_kb");
+             lv_obj_del(password_kb);
+@@ -65,7 +67,7 @@ static void event_wifi_connect_join(lv_event_t *e)
+         }
+ 
+         if (ui_wifi_connecting != NULL) {
+-            strncpy((char *)cfg.ssid, (char *)__g_cur_wifi_ssid, sizeof(cfg.ssid));
++            strlcpy(cfg.ssid, __g_cur_wifi_ssid, sizeof(cfg.ssid));
+             ESP_LOGI(TAG, "ssid: %s", cfg.ssid);
+ 
+             ESP_LOGI(TAG, "lv_obj_del: ui_wifi_connecting");
+@@ -225,7 +227,7 @@ static void event_wifi_connect(lv_event_t *e)
+                 if (lv_obj_get_child_cnt(ta) > 2) {
+                     have_password = true;
+                 }
+-                strncpy((char *)__g_cur_wifi_ssid, p_wifi_ssid, sizeof(__g_cur_wifi_ssid));
++                strlcpy(__g_cur_wifi_ssid, p_wifi_ssid, sizeof(__g_cur_wifi_ssid));
+                 lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_CLICKABLE);
+                 ui_wifi_connecting = create_wifi_connecting(lv_layer_top(), (const char *)p_wifi_ssid, have_password);
+                 lv_obj_set_style_bg_opa(lv_layer_top(), LV_OPA_50, 0);
+@@ -355,7 +357,7 @@ static void event_wifi_details(lv_event_t *e)
+             if (ui_wifi_connecting == NULL) {
+                 p_wifi_ssid = lv_list_get_btn_text(ui_wifi_list, ta);
+ 
+-                strncpy((char *)__g_cur_wifi_ssid, p_wifi_ssid, sizeof(__g_cur_wifi_ssid));
++                strlcpy(__g_cur_wifi_ssid, p_wifi_ssid, sizeof(__g_cur_wifi_ssid));
+                 lv_obj_add_flag(lv_layer_top(), LV_OBJ_FLAG_CLICKABLE);
+                 ui_wifi_connecting = ui_wifi_details(lv_layer_top(), (const char *)p_wifi_ssid);
+ 
+@@ -464,7 +466,7 @@ void view_event_wifi_st(void *event_data)
+     ESP_LOGI(TAG, "event: VIEW_EVENT_WIFI_ST");
+     struct view_data_wifi_st *p_st = (struct view_data_wifi_st *)event_data;
+ 
+-    uint8_t *p_src                 = NULL;
++    const lv_img_dsc_t *p_src                 = NULL;
+     // todo is_network
+     if (p_st->is_connected) {
+         switch (wifi_rssi_level_get(p_st->rssi)) {
+@@ -510,7 +512,7 @@ void view_event_wifi_list(void *event_data) // phrase wifi list
+     bool                        have_password = true;
+ 
+     if (p_list->is_connect) {
+-        create_wifi_item(ui_wifi_list, p_list->connect.ssid, p_list->connect.auth_mode, p_list->connect.ssid, true);
++        create_wifi_item(ui_wifi_list, p_list->connect.ssid, p_list->connect.auth_mode, p_list->connect.rssi, true);
+     }
+     for (int i = 0; i < p_list->cnt; i++) {
+         ESP_LOGI(TAG, "ssid:%s, rssi:%d, auth mode:%d", p_list->aps[i].ssid, p_list->aps[i].rssi, p_list->aps[i].auth_mode);
+@@ -559,4 +561,4 @@ static void __ui_event_wifi_config(lv_event_t *e)
+     }
+     // wifi_list_init();
+     esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_LIST_REQ, NULL, 0, portMAX_DELAY);
+-}
+\ No newline at end of file
++}
