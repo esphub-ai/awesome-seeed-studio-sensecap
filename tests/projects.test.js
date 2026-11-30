@@ -13,7 +13,7 @@ import {
   syncProjectMetadata,
   validateReleaseBuild,
 } from "../scripts/publish.mjs";
-import { detectImageContentType, supportedBoards, validateRepo } from "../scripts/validate.mjs";
+import { detectImageContentType, loadPartitionsConfig, mutableTailSize, supportedBoards, validateRepo } from "../scripts/validate.mjs";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
@@ -54,6 +54,7 @@ test("repository passes full manifest and entrypoint validation", async () => {
     "indicator-basis",
     "indicator-lorahub",
     "knob-rgb",
+    "watcher-factory-demo",
   ];
   assert.equal(projects.length, expectedSlugs.length);
   const slugs = projects.map((p) => p.slug);
@@ -69,7 +70,34 @@ test("repository passes full manifest and entrypoint validation", async () => {
     }
     assert.equal(p.repo_path, `projects/${p.slug}`);
   }
-  assert.equal(totalTargets, 6);
+  assert.equal(totalTargets, 7);
+});
+
+test("custom layout fits exactly on the 32 MiB board and rejects overflow and smaller boards", async () => {
+  const work = await mkdtemp(join(tmpdir(), "sensecap-layout-"));
+  const watcher = "seeed-studio/sensecap-watcher-w1-a";
+  const indicator = "seeed-studio/sensecap-indicator-d1";
+  const appSlotSize = 0x800000;
+  const tailSize = 0x2000000 - 0x220000;
+  assert.equal(mutableTailSize(watcher), tailSize);
+  const part = { label: "storage", type: "data", subtype: "spiffs", size: tailSize - appSlotSize, image: true };
+  const writeLayout = (partition) => writeFile(
+    join(work, "partitions.json"),
+    JSON.stringify({ app_slot_size: appSlotSize, partitions: [partition] }),
+  );
+  try {
+    await writeLayout(part);
+    const layout = await loadPartitionsConfig("demo", work, [watcher]);
+    assert.deepEqual(layout.partitions, [{ ...part, type: 1, subtype: 0x82 }]);
+    await assert.rejects(loadPartitionsConfig("demo", work, [watcher, indicator]), /invalid app_slot_size/);
+
+    await writeLayout({ ...part, size: part.size + 4096 });
+    await assert.rejects(loadPartitionsConfig("demo", work, [watcher]), /exceeds the board mutable tail/);
+    await writeLayout({ ...part, label: "launcher_a" });
+    await assert.rejects(loadPartitionsConfig("demo", work, [watcher]), /reserved partition label/);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
 });
 
 test("detectImageContentType checks magic headers and extensions", () => {
@@ -91,7 +119,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
   const initial = planBuilds({ allProjects: all, changedFiles: null, sha });
   assert.equal(initial.version, "a".repeat(12));
   assert.equal(initial.buildProjects.length, all.length);
-  assert.equal(initial.buildTargets.length, 6);
+  assert.equal(initial.buildTargets.length, 7);
   assert.equal(initial.publish, true);
 
   const singleEdit = planBuilds({
@@ -124,7 +152,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
     eventName: "pull_request",
     sha,
   });
-  assert.equal(sharedEdit.buildTargets.length, 6);
+  assert.equal(sharedEdit.buildTargets.length, 7);
 
   const boardFiltered = planBuilds({
     allProjects: all,
@@ -146,7 +174,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
     sha,
   });
   assert.equal(tagged.version, "1.2.3");
-  assert.equal(tagged.buildTargets.length, 6);
+  assert.equal(tagged.buildTargets.length, 7);
   assert.equal(tagged.publish, true);
 });
 
@@ -274,6 +302,12 @@ test("syncProjectMetadata and publishReleaseDir exercise EspHub /v1 publish flow
       const uploaded = staged.get(parsed.app.upload_id);
       assert.ok(uploaded);
       assert.equal(sha256(uploaded.bytes), parsed.app.sha256);
+      for (const partition of parsed.partitions ?? []) {
+        const image = staged.get(partition.upload_id);
+        assert.ok(image);
+        assert.equal(image.bytes.length, partition.image_size);
+        assert.equal(sha256(image.bytes), partition.sha256);
+      }
       res.statusCode = 201;
       res.end(
         JSON.stringify({
@@ -281,6 +315,8 @@ test("syncProjectMetadata and publishReleaseDir exercise EspHub /v1 publish flow
           board_id: parsed.board_id,
           version: parsed.version,
           promoted: parsed.promote,
+          app_slot_size: parsed.app_slot_size,
+          partitions: parsed.partitions,
         }),
       );
       return;
@@ -340,25 +376,23 @@ test("syncProjectMetadata and publishReleaseDir exercise EspHub /v1 publish flow
     const distDir = join(work, "dist");
     await mkdir(distDir, { recursive: true });
     await writeFile(join(distDir, "app.bin"), appBytes);
-    await writeFile(
-      join(distDir, "build.json"),
-      JSON.stringify({
-        project_slug: "indicator-basis",
-        project_id: projectId,
-        board_id: "seeed-studio/sensecap-indicator-d1",
-        soc: "esp32s3",
-        version: "0.1.0",
-        sdk_version: "8.2.0",
-        idf_version: "5.5.4",
-        source_revision: "f".repeat(40),
-        app: {
-          file: "app.bin",
-          size: appBytes.length,
-          sha256: sha256(appBytes),
-          elf_sha256: "12".repeat(32),
-        },
-      }),
-    );
+    const build = {
+      project_slug: "indicator-basis",
+      project_id: projectId,
+      board_id: "seeed-studio/sensecap-indicator-d1",
+      soc: "esp32s3",
+      version: "0.1.0",
+      sdk_version: "8.2.0",
+      idf_version: "5.5.4",
+      source_revision: "f".repeat(40),
+      app: {
+        file: "app.bin",
+        size: appBytes.length,
+        sha256: sha256(appBytes),
+        elf_sha256: "12".repeat(32),
+      },
+    };
+    await writeFile(join(distDir, "build.json"), JSON.stringify(build));
 
     const release = await publishReleaseDir({
       dir: distDir,
@@ -369,6 +403,38 @@ test("syncProjectMetadata and publishReleaseDir exercise EspHub /v1 publish flow
     assert.equal(release.status, 201);
     assert.equal(release.body.version, "0.1.0");
     assert.equal(release.body.promoted, true);
+
+    const partitionBytes = Buffer.from("watcher partition image");
+    const partition = {
+      label: "storage", type: "data", subtype: "spiffs", size: 0x5f0000,
+      file: "partitions/storage.bin", image_size: partitionBytes.length, sha256: sha256(partitionBytes),
+    };
+    const withLayout = {
+      ...build,
+      board_id: "seeed-studio/sensecap-watcher-w1-a",
+      version: "0.2.0",
+      app_slot_size: 0x800000,
+      partitions: [partition],
+    };
+    const partitionImages = new Map([[partition.label, partitionBytes]]);
+    assert.throws(() => validateReleaseBuild({
+      ...withLayout,
+      partitions: [{ ...partition, size: mutableTailSize(withLayout.board_id) }],
+    }, appBytes, partitionImages), /exceeds the board mutable tail/);
+    assert.throws(() => validateReleaseBuild(withLayout, appBytes, new Map([
+      [partition.label, Buffer.alloc(partitionBytes.length)],
+    ])), /does not match image_size or sha256/);
+
+    await mkdir(join(distDir, "partitions"));
+    await writeFile(join(distDir, partition.file), partitionBytes);
+    await writeFile(join(distDir, "build.json"), JSON.stringify(withLayout));
+    const custom = await publishReleaseDir({ dir: distDir, apiUrl, apiKey: "ak_test_personal_key" });
+    assert.equal(custom.status, 201);
+    assert.equal(custom.body.app_slot_size, withLayout.app_slot_size);
+    assert.match(custom.body.partitions[0].upload_id, /.+/);
+    assert.equal(custom.body.partitions[0].label, partition.label);
+    assert.equal(custom.body.partitions[0].subtype, 0x82);
+    assert.equal(custom.body.partitions[0].sha256, partition.sha256);
 
     const tmpRepo = join(work, "repo");
     await mkdir(join(tmpRepo, "projects", "demo"), { recursive: true });
