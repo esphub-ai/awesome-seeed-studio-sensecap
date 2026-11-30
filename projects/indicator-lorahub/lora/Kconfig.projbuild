@@ -1,1 +1,1 @@
-source "$EH_PROJECT_DIR/../indicator-basis/indicator_basis/Kconfig.projbuild"
+rsource "../../indicator-basis/indicator_basis/Kconfig.projbuild"
