@@ -5,7 +5,7 @@ index 0ca8dc8..b775deb 100644
 @@ -11,2 +11,3 @@ dependencies:
      override_path: "../esp_lvgl_port"
 +    public: true
-
+ 
 diff --git a/examples/factory_firmware/main/CMakeLists.txt b/examples/factory_firmware/main/CMakeLists.txt
 index 6663576..bc57b41 100644
 --- a/examples/factory_firmware/main/CMakeLists.txt
@@ -14,13 +14,13 @@ index 6663576..bc57b41 100644
          ${TASK_FLOW_MODULE_DIR}/common
 +    PRIV_REQUIRES eh_agent app_update bt console esp_adc esp_app_format esp_http_client esp_https_ota esp_netif esp_timer esp_wifi fatfs json mbedtls mqtt nvs_flash spi_flash spiffs
  )
-
+ 
 +target_compile_definitions(${COMPONENT_LIB} PRIVATE app_main=watcher_factory_main)
 +target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=format)
 +
  if (CONFIG_ENABLE_FACTORY_FW_DEBUG_LOG)
 @@ -48,2 +52,2 @@ endif()
-
+ 
 -spiffs_create_partition_image(storage ../spiffs FLASH_IN_PROJECT)
 +spiffs_create_partition_image(storage "${CMAKE_CURRENT_LIST_DIR}/../spiffs" FLASH_IN_PROJECT)
 diff --git a/examples/factory_firmware/main/app/app_audio_player.c b/examples/factory_firmware/main/app/app_audio_player.c
@@ -36,7 +36,7 @@ index bb0bc1b..1028afc 100644
          ESP_LOGV(TAG,"read 0x%p, unread %d", read_ptr, unread_bytes);
 -        int mp3_dec_err = MP3Decode(mp3_decoder, &read_ptr, (int*)&unread_bytes, p_audio_player->p_mp3_decode_buf, 0);
 +        int mp3_dec_err = MP3Decode(mp3_decoder, &read_ptr, (int*)&unread_bytes, (short *)p_audio_player->p_mp3_decode_buf, 0);
-
+ 
 diff --git a/examples/factory_firmware/main/app/app_cmd.c b/examples/factory_firmware/main/app/app_cmd.c
 index 97e4a95..83e6477 100644
 --- a/examples/factory_firmware/main/app/app_cmd.c
@@ -45,14 +45,14 @@ index 97e4a95..83e6477 100644
      int nerrors = arg_parse(argc, argv, (void **) &iperf_args);
 -    iperf_cfg_t cfg;
 +    iperf_cfg_t cfg = { .format = MBITS_PER_SEC };
-
+ 
 @@ -121,9 +121,5 @@ static int wifi_cmd_iperf(int argc, char **argv)
-
+ 
 -    memset(&cfg, 0, sizeof(cfg));
 -
 -    // now wifi iperf only support IPV4 address
 -    cfg.type = IPERF_IP_TYPE_IPV4;
-
+ 
      if ( iperf_args.abort->count != 0) {
 -        iperf_stop();
 +        iperf_stop_instance(IPERF_ALL_INSTANCES_ID);
@@ -69,10 +69,10 @@ index 97e4a95..83e6477 100644
 +             cfg.destination.u_addr.ip4.addr & 0xFF, (cfg.destination.u_addr.ip4.addr >> 8) & 0xFF,
 +             (cfg.destination.u_addr.ip4.addr >> 16) & 0xFF, (cfg.destination.u_addr.ip4.addr >> 24) & 0xFF, cfg.dport,
               cfg.interval, cfg.time);
-
+ 
 -    iperf_start(&cfg);
 +    iperf_start_instance(&cfg);
-
+ 
 @@ -376,3 +372,3 @@ static struct {
      struct arg_str *file;
 -    struct arg_str *json;
@@ -106,7 +106,7 @@ index 9befd03..f8bcade 100644
  static uint8_t DEVCODE[8] = { 0 };
 -static uint8_t QRCODE[67] = { 0 };
 +static uint8_t QRCODE[83] = { 0 };
-
+ 
 diff --git a/examples/factory_firmware/main/app/app_ota.c b/examples/factory_firmware/main/app/app_ota.c
 index 5064f68..9fb7d54 100644
 --- a/examples/factory_firmware/main/app/app_ota.c
@@ -205,7 +205,7 @@ index 7869b7d..e74d284 100644
                      esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, \
 -                        VIEW_EVENT_VI_TASKFLOW_PAUSE, NULL, NULL, pdMS_TO_TICKS(10000));
 +                        VIEW_EVENT_VI_TASKFLOW_PAUSE, NULL, 0, pdMS_TO_TICKS(10000));
-
+ 
 @@ -448,3 +448,3 @@ static void __status_machine_handle(struct app_voice_interaction *p_vi)
                      esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, \
 -                        VIEW_EVENT_VI_TASKFLOW_PAUSE, NULL, NULL, pdMS_TO_TICKS(10000));
@@ -215,17 +215,17 @@ index 7869b7d..e74d284 100644
              esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, \
 -                                    VIEW_EVENT_VI_RECORDING, NULL, NULL, pdMS_TO_TICKS(10000));
 +                                    VIEW_EVENT_VI_RECORDING, NULL, 0, pdMS_TO_TICKS(10000));
-
+ 
 @@ -555,3 +555,3 @@ static void __status_machine_handle(struct app_voice_interaction *p_vi)
              esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, \
 -                        VIEW_EVENT_VI_ANALYZING, NULL, NULL, pdMS_TO_TICKS(10000));
 +                        VIEW_EVENT_VI_ANALYZING, NULL, 0, pdMS_TO_TICKS(10000));
-
+ 
 @@ -791,3 +791,3 @@ static void __status_machine_handle(struct app_voice_interaction *p_vi)
              esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, \
 -                        VIEW_EVENT_VI_PLAY_FINISH, NULL, NULL, pdMS_TO_TICKS(10000));
 +                        VIEW_EVENT_VI_PLAY_FINISH, NULL, 0, pdMS_TO_TICKS(10000));
-
+             
 diff --git a/examples/factory_firmware/main/app/app_wifi.c b/examples/factory_firmware/main/app/app_wifi.c
 index 96f3e1a..9749c4d 100644
 --- a/examples/factory_firmware/main/app/app_wifi.c
@@ -275,7 +275,7 @@ index 96f3e1a..9749c4d 100644
 +    snprintf(wifi_table_element_connected.ssid, sizeof(wifi_table_element_connected.ssid),
 +        "%.*s", (int)sizeof(wifi_cfg.sta.ssid), (char *)wifi_cfg.sta.ssid);
      // esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_LIST_REQ, &wifi_table_element_connected, sizeof(struct view_data_wifi_st), pdMS_TO_TICKS(10000));
-
+ 
 -    if (strlen((const char *)wifi_cfg.sta.ssid))
 +    if (wifi_cfg.sta.ssid[0])
      {
@@ -332,7 +332,7 @@ index b2edef5..c314a6d 100644
 --- a/examples/factory_firmware/main/util/storage.c
 +++ b/examples/factory_firmware/main/util/storage.c
 @@ -13,2 +13,3 @@
-
+ 
 +#define STORAGE_PARTITION "watcher_nvs"
  #define STORAGE_NAMESPACE "UserCfg"
 @@ -41,3 +42,3 @@ static esp_err_t __storage_write(char *p_key, void *p_data, size_t len)
@@ -341,12 +341,12 @@ index b2edef5..c314a6d 100644
 +    err = nvs_open_from_partition(STORAGE_PARTITION, STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
      if (err != ESP_OK)
 @@ -66,3 +67,3 @@ static esp_err_t __storage_read(char *p_key, void *p_data, size_t *p_len)
-
+ 
 -    err = nvs_open(STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
 +    err = nvs_open_from_partition(STORAGE_PARTITION, STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
      if (err != ESP_OK)
 @@ -142,2 +143,8 @@ static esp_err_t __storage_file_remove(char *file)
-
+ 
 +static esp_err_t erase_storage(void)
 +{
 +    esp_err_t err = nvs_flash_erase_partition(STORAGE_PARTITION);
@@ -369,7 +369,7 @@ index b2edef5..c314a6d 100644
 -        ret = nvs_flash_init();
 -    }
 +    esp_err_t ret = nvs_flash_init_partition(STORAGE_PARTITION);
-
+ 
 @@ -246,3 +247,3 @@ esp_err_t storage_erase()
      {
 -        return nvs_flash_erase();
@@ -380,7 +380,7 @@ index e598641..7dd8620 100644
 --- a/examples/factory_firmware/main/view/ui_manager/ui_events.c
 +++ b/examples/factory_firmware/main/view/ui_manager/ui_events.c
 @@ -51,3 +51,3 @@ extern char *push2talk_item[TASK_CFG_ID_MAX];
-
+ 
 -uint8_t emoji_switch_scr = NULL;
 +uint8_t emoji_switch_scr = 0;
  extern uint8_t g_dev_binded;
@@ -410,7 +410,7 @@ index e598641..7dd8620 100644
 +    esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_TASK_FLOW_STOP, NULL, 0, pdMS_TO_TICKS(10000));
      lv_pm_open_page(g_main, &group_page_main, PM_ADD_OBJS_TO_GROUP, &ui_Page_Home, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Page_Home_screen_init);
 @@ -1384,3 +1384,3 @@ void p2tclick_cb(lv_event_t * e)
-
+ 
 -        esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_VI_STOP, NULL, NULL, pdMS_TO_TICKS(10000));
 +        esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_VI_STOP, NULL, 0, pdMS_TO_TICKS(10000));
          view_push2talk_animation_timer_stop();
@@ -433,9 +433,9 @@ index e598641..7dd8620 100644
      esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_ALARM_OFF, &g_taskdown, sizeof(uint8_t), pdMS_TO_TICKS(10000));
 -    esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_TASK_FLOW_STOP, NULL, NULL, pdMS_TO_TICKS(10000));
 +    esp_event_post_to(app_event_loop_handle, VIEW_EVENT_BASE, VIEW_EVENT_TASK_FLOW_STOP, NULL, 0, pdMS_TO_TICKS(10000));
-
+ 
 @@ -1828,2 +1828,13 @@ uint8_t* retry_get_data(uint8_t* (*func)(int), int caller, int retries) {
-
+ 
 +static int retry_get_setting(int (*get)(int), int caller)
 +{
 +    for (int attempt = 0; attempt < MAX_RETRIES; ++attempt)
@@ -469,13 +469,13 @@ index e598641..7dd8620 100644
 +    int ble_switch = retry_get_setting(get_ble_switch, UI_CALLER);
 +    g_screenoff_time = retry_get_setting(get_screenoff_time, UI_CALLER);
 +    g_screenoff_switch = retry_get_setting(get_screenoff_switch, UI_CALLER);
-
+ 
 diff --git a/examples/factory_firmware/main/view/view.c b/examples/factory_firmware/main/view/view.c
 index 01ffebf..3c245e0 100644
 --- a/examples/factory_firmware/main/view/view.c
 +++ b/examples/factory_firmware/main/view/view.c
 @@ -161,4 +161,4 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
-
+                     
 -                    static char load_per[5];
 -                    sprintf(load_per, "%d%%", progress_percentage);
 +                    char load_per[13];
@@ -500,12 +500,12 @@ index 01ffebf..3c245e0 100644
                  int32_t vol_value = (int32_t)(*vol_st);
 -                lv_slider_set_value(ui_vslider, (int32_t *)vol_value, LV_ANIM_OFF);
 +                lv_slider_set_value(ui_vslider, vol_value, LV_ANIM_OFF);
-
+                 
 @@ -476,3 +476,3 @@ static void __view_event_handler(void* handler_args, esp_event_base_t base, int3
                  uint8_t * task_st = (uint8_t *)event_data;
 -                view_alarm_off(task_st);
 +                view_alarm_off(task_st ? *task_st : 0);
-
+ 
 diff --git a/examples/factory_firmware/main/view/view_alarm.c b/examples/factory_firmware/main/view/view_alarm.c
 index 369ead1..c7bc7f2 100644
 --- a/examples/factory_firmware/main/view/view_alarm.c
