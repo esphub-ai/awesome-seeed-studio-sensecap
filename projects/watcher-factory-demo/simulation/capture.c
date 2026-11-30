@@ -64,6 +64,6 @@ int main(void)
     capture(ui_Page_Home, "cover.ppm");
     capture(ui_Page_Set, "settings.ppm");
     capture(ui_Page_Network, "network.ppm");
-    capture(ui_Page_ViewLive, "camera.ppm");
+    capture(ui_Page_Guidelive, "camera.ppm");
     return 0;
 }

@@ -10,5 +10,20 @@
   "tags": [
     "factory",
     "camera"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/settings.png"
+    },
+    {
+      "file": "images/network.png"
+    },
+    {
+      "file": "images/camera.png"
+    }
   ]
 }

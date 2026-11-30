@@ -18,8 +18,10 @@ ui="$tmp/upstream/examples/factory_firmware/main/view/ui"
 sed -e '0,/#if 0/s//#if 1/' \
     -e 's/#define LV_MEM_SIZE .*/#define LV_MEM_SIZE (2048U * 1024U)/' \
     -e 's/#define LV_FONT_MONTSERRAT_\([0-9][0-9]\) 0/#define LV_FONT_MONTSERRAT_\1 1/' \
+    -e 's/#define LV_COLOR_16_SWAP 0/#define LV_COLOR_16_SWAP 1/' \
     -e 's/#define LV_USE_QRCODE 0/#define LV_USE_QRCODE 1/' \
-    "$lvgl/lv_conf_template.h" > "$tmp/lv_conf.h"
+    "$lvgl/lv_conf_template.h" > "$tmp/lv_conf.input"
+cmp -s "$tmp/lv_conf.input" "$tmp/lv_conf.h" || cp "$tmp/lv_conf.input" "$tmp/lv_conf.h"
 # The vendor rLottie source includes this ESP header even when rLottie is disabled.
 : > "$tmp/esp_heap_caps.h"
 cmake -S "$lvgl" -B "$tmp/build" -DCMAKE_C_FLAGS="-O2 -I$tmp -DLV_CONF_PATH=$tmp/lv_conf.h"

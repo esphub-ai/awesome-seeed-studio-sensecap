@@ -2,32 +2,60 @@ diff --git a/examples/factory_firmware/main/CMakeLists.txt b/examples/factory_fi
 index 6663576..173d314 100644
 --- a/examples/factory_firmware/main/CMakeLists.txt
 +++ b/examples/factory_firmware/main/CMakeLists.txt
-@@ -37,8 +37,12 @@ idf_component_register(
-         ${TASK_FLOW_ENGINE_DIR}/include
-         ${TASK_FLOW_MODULE_DIR}
+@@ -39,4 +39,8 @@ idf_component_register(
          ${TASK_FLOW_MODULE_DIR}/common
 +    PRIV_REQUIRES eh_agent app_update bt console esp_http_client esp_https_ota esp_netif esp_timer esp_wifi fatfs json mqtt nvs_flash spiffs
  )
- 
+
 +target_compile_definitions(${COMPONENT_LIB} PRIVATE app_main=watcher_factory_main)
 +target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-error=format)
 +
  if (CONFIG_ENABLE_FACTORY_FW_DEBUG_LOG)
-     # to override the CONFIG_LOG_MAXIMUM_LEVEL for 'main'
-     # still need to call esp_log_level_set() for specific module.
-@@ -46,4 +50,4 @@ if (CONFIG_ENABLE_FACTORY_FW_DEBUG_LOG)
-     target_compile_definitions(${COMPONENT_LIB} PUBLIC "-DLOG_LOCAL_LEVEL=ESP_LOG_DEBUG")
- endif()
- 
+@@ -48,2 +52,2 @@ endif()
+
 -spiffs_create_partition_image(storage ../spiffs FLASH_IN_PROJECT)
 +spiffs_create_partition_image(storage "${CMAKE_CURRENT_LIST_DIR}/../spiffs" FLASH_IN_PROJECT)
+diff --git a/examples/factory_firmware/main/app/app_cmd.c b/examples/factory_firmware/main/app/app_cmd.c
+index 97e4a95..45b861e 100644
+--- a/examples/factory_firmware/main/app/app_cmd.c
++++ b/examples/factory_firmware/main/app/app_cmd.c
+@@ -114,3 +114,3 @@ static int wifi_cmd_iperf(int argc, char **argv)
+     int nerrors = arg_parse(argc, argv, (void **) &iperf_args);
+-    iperf_cfg_t cfg;
++    iperf_cfg_t cfg = { .format = MBITS_PER_SEC };
+
+@@ -121,9 +121,5 @@ static int wifi_cmd_iperf(int argc, char **argv)
+
+-    memset(&cfg, 0, sizeof(cfg));
+-
+-    // now wifi iperf only support IPV4 address
+-    cfg.type = IPERF_IP_TYPE_IPV4;
+
+     if ( iperf_args.abort->count != 0) {
+-        iperf_stop();
++        iperf_stop_instance(IPERF_ALL_INSTANCES_ID);
+         return 0;
+@@ -140,3 +136,3 @@ static int wifi_cmd_iperf(int argc, char **argv)
+     } else {
+-        cfg.destination_ip4 = esp_ip4addr_aton(iperf_args.ip->sval[0]);
++        cfg.destination.u_addr.ip4.addr = esp_ip4addr_aton(iperf_args.ip->sval[0]);
+         cfg.flag |= IPERF_FLAG_CLIENT;
+@@ -208,7 +204,7 @@ static int wifi_cmd_iperf(int argc, char **argv)
+              cfg.flag & IPERF_FLAG_SERVER ? "server" : "client", cfg.sport,
+-             cfg.destination_ip4 & 0xFF, (cfg.destination_ip4 >> 8) & 0xFF,
+-             (cfg.destination_ip4 >> 16) & 0xFF, (cfg.destination_ip4 >> 24) & 0xFF, cfg.dport,
++             cfg.destination.u_addr.ip4.addr & 0xFF, (cfg.destination.u_addr.ip4.addr >> 8) & 0xFF,
++             (cfg.destination.u_addr.ip4.addr >> 16) & 0xFF, (cfg.destination.u_addr.ip4.addr >> 24) & 0xFF, cfg.dport,
+              cfg.interval, cfg.time);
+
+-    iperf_start(&cfg);
++    iperf_start_instance(&cfg);
+
 diff --git a/examples/factory_firmware/main/app/app_ota.c b/examples/factory_firmware/main/app/app_ota.c
 index 5064f68..9fb7d54 100644
 --- a/examples/factory_firmware/main/app/app_ota.c
 +++ b/examples/factory_firmware/main/app/app_ota.c
-@@ -1471,34 +1471,14 @@ esp_err_t app_ota_ai_model_download_abort()
- 
- esp_err_t app_ota_esp32_fw_download(char *url)
+@@ -1473,14 +1473,4 @@ esp_err_t app_ota_esp32_fw_download(char *url)
  {
 -    esp_err_t ret = ESP_OK;
 -
@@ -44,8 +72,7 @@ index 5064f68..9fb7d54 100644
 +    (void)url;
 +    return ESP_ERR_NOT_SUPPORTED;
  }
- 
- esp_err_t app_ota_himax_fw_download(char *url)
+@@ -1489,14 +1479,4 @@ esp_err_t app_ota_himax_fw_download(char *url)
  {
 -    esp_err_t ret = ESP_OK;
 -
@@ -62,23 +89,15 @@ index 5064f68..9fb7d54 100644
 +    (void)url;
 +    return ESP_ERR_NOT_SUPPORTED;
  }
- 
- void  app_ota_any_ignore_version_check(bool ignore)
 diff --git a/examples/factory_firmware/main/app/app_wifi.c b/examples/factory_firmware/main/app/app_wifi.c
 index 96f3e1a..cd0f7fd 100644
 --- a/examples/factory_firmware/main/app/app_wifi.c
 +++ b/examples/factory_firmware/main/app/app_wifi.c
-@@ -20,6 +20,7 @@
- #include "ping/ping_sock.h"
- 
+@@ -22,2 +22,3 @@
  #include "app_wifi.h"
 +#include "eh_agent.h"
  #include "data_defs.h"
- #include "event_loops.h"
- #include "at_cmd.h"
-@@ -129,6 +130,14 @@ static void __wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t
- 
-             // Save the current WiFi config as the previous config
+@@ -131,2 +132,10 @@ static void __wifi_event_handler(void *arg, esp_event_base_t event_base, int32_t
              esp_wifi_get_config(WIFI_IF_STA, &previous_wifi_config);
 +            char ssid[sizeof(previous_wifi_config.sta.ssid) + 1] = {0};
 +            char password[sizeof(previous_wifi_config.sta.password) + 1] = {0};
@@ -89,11 +108,7 @@ index 96f3e1a..cd0f7fd 100644
 +            }
 +            explicit_bzero(password, sizeof(password));
              break;
-         }
-         case WIFI_EVENT_STA_DISCONNECTED: {
-@@ -743,15 +752,32 @@ int app_wifi_init(void)
-     struct view_data_wifi_st wifi_table_element_connected;
- 
+@@ -745,11 +754,28 @@ int app_wifi_init(void)
      memset(&wifi_table_element_connected, 0, sizeof(struct view_data_wifi_st));
 -    esp_wifi_get_config(WIFI_IF_STA, &wifi_cfg);
 -    // wifi_table_element_connected.= wifi_cfg.sta.password;
@@ -119,7 +134,7 @@ index 96f3e1a..cd0f7fd 100644
 +    snprintf(wifi_table_element_connected.ssid, sizeof(wifi_table_element_connected.ssid),
 +        "%.*s", (int)sizeof(wifi_cfg.sta.ssid), (char *)wifi_cfg.sta.ssid);
      // esp_event_post_to(view_event_handle, VIEW_EVENT_BASE, VIEW_EVENT_WIFI_LIST_REQ, &wifi_table_element_connected, sizeof(struct view_data_wifi_st), pdMS_TO_TICKS(10000));
- 
+
 -    if (strlen((const char *)wifi_cfg.sta.ssid))
 +    if (wifi_cfg.sta.ssid[0])
      {
@@ -127,55 +142,47 @@ index 96f3e1a..cd0f7fd 100644
 -        ESP_LOGI(TAG, "last config ssid: %s", wifi_cfg.sta.ssid);
 +        ESP_LOGI(TAG, "last config ssid: %s", wifi_table_element_connected.ssid);
          ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-         ESP_ERROR_CHECK(esp_wifi_start());
-         wifi_table_element_connected.past_connected = true;
+diff --git a/examples/factory_firmware/main/idf_component.yml b/examples/factory_firmware/main/idf_component.yml
+index a3512ae..f0b504c 100644
+--- a/examples/factory_firmware/main/idf_component.yml
++++ b/examples/factory_firmware/main/idf_component.yml
+@@ -14,3 +14,3 @@ dependencies:
+     override_path: "../../../components/esp_jpeg_simd"
+-  iperf:
+-    path: ${IDF_PATH}/examples/common_components/iperf
+\ No newline at end of file
++  espressif/iperf:
++    version: "1.0.4"
+\ No newline at end of file
 diff --git a/examples/factory_firmware/main/main.c b/examples/factory_firmware/main/main.c
 index 788018e..660df31 100644
 --- a/examples/factory_firmware/main/main.c
 +++ b/examples/factory_firmware/main/main.c
-@@ -165,8 +165,6 @@ void board_init(void)
- 
- void app_init(void)
+@@ -167,4 +167,2 @@ void app_init(void)
  {
 -    ESP_ERROR_CHECK(esp_event_loop_create_default());
 -
      app_audio_player_init();
-     app_audio_recorder_init();
-     app_rgb_init();
 diff --git a/examples/factory_firmware/main/util/storage.c b/examples/factory_firmware/main/util/storage.c
 index b2edef5..c314a6d 100644
 --- a/examples/factory_firmware/main/util/storage.c
 +++ b/examples/factory_firmware/main/util/storage.c
-@@ -11,6 +11,7 @@
- #include "storage.h"
- #include "event_loops.h"
- 
+@@ -13,2 +13,3 @@
+
 +#define STORAGE_PARTITION "watcher_nvs"
  #define STORAGE_NAMESPACE "UserCfg"
- 
- ESP_EVENT_DEFINE_BASE(STORAGE_EVENT_BASE);
-@@ -39,7 +40,7 @@ static esp_err_t __storage_write(char *p_key, void *p_data, size_t len)
- {
-     nvs_handle_t my_handle;
+@@ -41,3 +42,3 @@ static esp_err_t __storage_write(char *p_key, void *p_data, size_t len)
      esp_err_t err;
 -    err = nvs_open(STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
 +    err = nvs_open_from_partition(STORAGE_PARTITION, STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
      if (err != ESP_OK)
-         return err;
- 
-@@ -64,7 +65,7 @@ static esp_err_t __storage_read(char *p_key, void *p_data, size_t *p_len)
-     nvs_handle_t my_handle;
-     esp_err_t err;
- 
+@@ -66,3 +67,3 @@ static esp_err_t __storage_read(char *p_key, void *p_data, size_t *p_len)
+
 -    err = nvs_open(STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
 +    err = nvs_open_from_partition(STORAGE_PARTITION, STORAGE_NAMESPACE, NVS_READWRITE, &my_handle);
      if (err != ESP_OK)
-         return err;
- 
-@@ -140,6 +141,12 @@ static esp_err_t __storage_file_remove(char *file)
- 
- 
- 
+@@ -142,2 +143,8 @@ static esp_err_t __storage_file_remove(char *file)
+
 +static esp_err_t erase_storage(void)
 +{
 +    esp_err_t err = nvs_flash_erase_partition(STORAGE_PARTITION);
@@ -183,20 +190,12 @@ index b2edef5..c314a6d 100644
 +}
 +
  static void __storage_event_handler(void *handler_args, esp_event_base_t base, int32_t id, void *event_data)
- {
-     storage_event_data_t *evtdata = *(storage_event_data_t **)event_data;
-@@ -155,7 +162,7 @@ static void __storage_event_handler(void *handler_args, esp_event_base_t base, i
-             xSemaphoreGive(evtdata->sem);
-             break;
+@@ -157,3 +164,3 @@ static void __storage_event_handler(void *handler_args, esp_event_base_t base, i
          case EVENT_STG_ERASE:
 -             evtdata->err = nvs_flash_erase();
 +             evtdata->err = erase_storage();
              xSemaphoreGive(evtdata->sem);
-             break;
-         case EVENT_STG_FILE_WRITE:
-@@ -188,13 +195,7 @@ static void __storage_event_handler(void *handler_args, esp_event_base_t base, i
- 
- int storage_init(void)
+@@ -190,9 +197,3 @@ int storage_init(void)
  {
 -    // ESP_ERROR_CHECK(nvs_flash_erase());
 -    esp_err_t ret = nvs_flash_init();
@@ -206,15 +205,9 @@ index b2edef5..c314a6d 100644
 -        ret = nvs_flash_init();
 -    }
 +    esp_err_t ret = nvs_flash_init_partition(STORAGE_PARTITION);
- 
-     ESP_ERROR_CHECK(esp_event_handler_register_with(app_event_loop_handle, STORAGE_EVENT_BASE, ESP_EVENT_ANY_ID, __storage_event_handler, NULL));
- 
-@@ -244,7 +245,7 @@ esp_err_t storage_erase()
-     TaskHandle_t h = xTaskGetCurrentTaskHandle();
-     if (strcmp(pcTaskGetName(h), "app_eventloop") == 0)
+
+@@ -246,3 +247,3 @@ esp_err_t storage_erase()
      {
 -        return nvs_flash_erase();
 +        return erase_storage();
      }
- 
-     storage_event_data_t evtdata = {

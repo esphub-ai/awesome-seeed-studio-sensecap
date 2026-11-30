@@ -42,3 +42,9 @@ Hold the listed button while powering on the board. Keep it pressed until the ap
 | `seeed-studio/sensecap-indicator-d1s` | Side User Button |
 
 For an in-app **Return to EspHub Bootloader** action, include `eh_agent.h` and call `eh_enter_bootloader()` after `eh_agent_start()` succeeds. The device restarts on success. If the call returns an error, report it in the application.
+
+## Watcher factory firmware
+
+The Watcher project keeps Seeed Studio's factory application together. Its custom flash layout includes an 8 MiB app slot, the upstream SPIFFS assets and the ESP-SR wake-word model image. Watcher settings use a dedicated NVS partition. Seeed's cloud and hosted voice features require per-device factory registration and credentials in `nvsfactory`. EspHub releases do not populate those credentials.
+
+See the [host UI capture](projects/watcher-factory-demo/simulation/README.md) for the validation scope.
