@@ -8,5 +8,11 @@
   "upstream": "https://github.com/Seeed-Studio/SenseCAP-Watcher-Firmware/tree/8e37f7ccd3d836bb99f483e0f6e74e8252406644/examples/knob_rgb",
   "tags": [
     "example"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    }
   ]
 }
