@@ -1,0 +1,9 @@
+{
+  "app_slot_size": 8388608,
+  "partitions": [
+    { "label": "model", "type": "data", "subtype": "spiffs", "size": 1048576, "image": true },
+    { "label": "storage", "type": "data", "subtype": "spiffs", "size": 6225920, "image": true },
+    { "label": "nvsfactory", "type": "data", "subtype": "nvs", "size": 204800 },
+    { "label": "watcher_nvs", "type": "data", "subtype": "nvs", "size": 860160 }
+  ]
+}

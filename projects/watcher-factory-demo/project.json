@@ -1,0 +1,29 @@
+{
+  "id": "baa92c16-04e6-42b5-bb65-882fc182c20b",
+  "name": "SenseCAP Watcher Factory Firmware",
+  "description": "Seeed Studio’s factory firmware with the original Watcher touchscreen, local voice interaction and camera controls.",
+  "boards": [
+    "seeed-studio/sensecap-watcher-w1-a"
+  ],
+  "upstream": "https://github.com/Seeed-Studio/SenseCAP-Watcher-Firmware/tree/8e37f7ccd3d836bb99f483e0f6e74e8252406644/examples/factory_firmware",
+  "author_id": "seeed-studio",
+  "tags": [
+    "factory",
+    "camera"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/settings.png"
+    },
+    {
+      "file": "images/network.png"
+    },
+    {
+      "file": "images/camera.png"
+    }
+  ]
+}

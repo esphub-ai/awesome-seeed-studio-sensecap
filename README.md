@@ -20,6 +20,7 @@ EspHub projects and firmware examples for the **Seeed Studio SenseCAP** series (
 | `indicator-basis` | SenseCAP Indicator Basis | `seeed-studio/sensecap-indicator-d1`, `seeed-studio/sensecap-indicator-d1l`, `seeed-studio/sensecap-indicator-d1pro`, `seeed-studio/sensecap-indicator-d1s` | `f500d64a-14f4-4e1d-ba28-c319a65fa916` |
 | `indicator-lorahub` | SenseCAP Indicator LoRaWAN Gateway | `seeed-studio/sensecap-indicator-d1l-for-meshtastic` | `4fa9766f-c885-43d1-bee0-47d3814cceaf` |
 | `knob-rgb` | SenseCAP Watcher Knob RGB | `seeed-studio/sensecap-watcher-w1-a` | `a2b8ca15-fa2f-4389-8435-dbd08a414ce5` |
+| `watcher-factory-demo` | SenseCAP Watcher Factory Firmware | `seeed-studio/sensecap-watcher-w1-a` | `baa92c16-04e6-42b5-bb65-882fc182c20b` |
 
 ## Local Validation & Build
 
@@ -41,3 +42,9 @@ Hold the listed button while powering on the board. Keep it pressed until the ap
 | `seeed-studio/sensecap-indicator-d1s` | Side User Button |
 
 For an in-app **Return to EspHub Bootloader** action, include `eh_agent.h` and call `eh_enter_bootloader()` after `eh_agent_start()` succeeds. The device restarts on success. If the call returns an error, report it in the application.
+
+## Watcher factory firmware
+
+The Watcher project keeps Seeed Studio's factory application together. Its custom flash layout includes an 8 MiB app slot, the upstream SPIFFS assets and the ESP-SR wake-word model image. Watcher settings use a dedicated NVS partition. Seeed's cloud and hosted voice features require per-device factory registration and credentials in `nvsfactory`. EspHub releases do not populate those credentials.
+
+See the [host UI capture](projects/watcher-factory-demo/simulation/README.md) for the validation scope.
