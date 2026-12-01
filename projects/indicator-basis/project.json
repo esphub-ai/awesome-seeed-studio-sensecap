@@ -1,7 +1,7 @@
 {
   "id": "f500d64a-14f4-4e1d-ba28-c319a65fa916",
   "name": "SenseCAP Indicator Basis",
-  "description": "Run the official Seeed Studio SenseCAP Indicator factory basis UI with 4-inch touch display, live CO2/TVOC/temperature/humidity sensor views, history charts, clock, display brightness, and Wi-Fi settings.",
+  "description": "EspHub port of Seeed-Solution/sensecap_indicator_esp32 (commit 77edb8d2) for Seeed Studio SenseCAP Indicator D1, Seeed Studio SenseCAP Indicator D1L, Seeed Studio SenseCAP Indicator D1Pro, and Seeed Studio SenseCAP Indicator D1S. Run the official Seeed Studio SenseCAP Indicator factory basis UI with 4-inch touch display, live CO2/TVOC/temperature/humidity sensor views, history charts, clock, display brightness, and Wi-Fi settings.",
   "boards": [
     "seeed-studio/sensecap-indicator-d1",
     "seeed-studio/sensecap-indicator-d1l",

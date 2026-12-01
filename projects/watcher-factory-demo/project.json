@@ -1,7 +1,7 @@
 {
   "id": "baa92c16-04e6-42b5-bb65-882fc182c20b",
   "name": "SenseCAP Watcher Factory Firmware",
-  "description": "Seeed Studio’s factory firmware with the original Watcher touchscreen, local voice interaction and camera controls.",
+  "description": "EspHub port of Seeed-Studio/SenseCAP-Watcher-Firmware (commit 8e37f7cc) for Seeed Studio SenseCAP Watcher W1-A. Seeed Studio’s factory firmware with the original Watcher touchscreen, local voice interaction and camera controls.",
   "boards": [
     "seeed-studio/sensecap-watcher-w1-a"
   ],
