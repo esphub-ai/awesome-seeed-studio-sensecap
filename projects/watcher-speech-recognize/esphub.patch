@@ -1,0 +1,73 @@
+diff --git a/components/esp_io_expander_pca95xx_16bit/idf_component.yml b/components/esp_io_expander_pca95xx_16bit/idf_component.yml
+index b60ed95..0a8219b 100644
+--- a/components/esp_io_expander_pca95xx_16bit/idf_component.yml
++++ b/components/esp_io_expander_pca95xx_16bit/idf_component.yml
+@@ -5,3 +5,4 @@ dependencies:
+   idf: ">=4.4.2"
+   esp_io_expander:
+     version: "1.0.1"
++    public: true
+diff --git a/components/sensecap-watcher/idf_component.yml b/components/sensecap-watcher/idf_component.yml
+index 0ca8dc8..7e31217 100644
+--- a/components/sensecap-watcher/idf_component.yml
++++ b/components/sensecap-watcher/idf_component.yml
+@@ -9,6 +9,7 @@ dependencies:
+ 
+   espressif/esp_lvgl_port:
+     override_path: "../esp_lvgl_port"
++    public: true
+ 
+   espressif/esp_lcd_spd2010:
+     version: "1.0.1"
+@@ -36,7 +37,9 @@ dependencies:
+ 
+   sscma_client:
+     override_path: "../sscma_client"
++    public: true
+ 
+   esp_io_expander_pca95xx_16bit:
+     override_path: "../esp_io_expander_pca95xx_16bit"
++    public: true
+ 
+diff --git a/examples/speech_recognize/main/CMakeLists.txt b/examples/speech_recognize/main/CMakeLists.txt
+index 84d0c6d..b135509 100644
+--- a/examples/speech_recognize/main/CMakeLists.txt
++++ b/examples/speech_recognize/main/CMakeLists.txt
+@@ -2,4 +2,9 @@ idf_component_register(
+     SRCS
+         "speech_recognize.c"
+     INCLUDE_DIRS
+-        "")
+\ No newline at end of file
++        ""
++    PRIV_REQUIRES
++        eh_agent)
++
++target_compile_definitions(${COMPONENT_LIB} PRIVATE app_main=speech_recognize_main)
++target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-unused-function -Wno-unused-variable -Wno-error=format)
+diff --git a/examples/speech_recognize/main/speech_recognize.c b/examples/speech_recognize/main/speech_recognize.c
+index 9bef3f2..a133bd4 100644
+--- a/examples/speech_recognize/main/speech_recognize.c
++++ b/examples/speech_recognize/main/speech_recognize.c
+@@ -44,7 +44,7 @@ static volatile int task_flag = 0;
+ 
+ static void btn_handler(void *button_handle, void *usr_data)
+ {
+-    int button_pressed = (int)usr_data;
++    int button_pressed = (int)(intptr_t)usr_data;
+     xQueueSend(audio_button_q, &button_pressed, 0);
+ }
+ 
+@@ -253,9 +253,7 @@ static void wakeup_init(void)
+ 
+ void app_main(void)
+ {
+-    // this will prepare a task to recording and playing audio file in sdcard
+-    audio_init();
+-
+-    // this will init wakeup engine and start a task to detect wakeword
+-    // wakeup_init();
++    // Power on SenseCAP Watcher peripherals via IO expander and start wake-word detection.
++    bsp_io_expander_init();
++    wakeup_init();
+ }

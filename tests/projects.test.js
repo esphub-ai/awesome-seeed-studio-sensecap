@@ -56,6 +56,7 @@ test("repository passes full manifest and entrypoint validation", async () => {
     "knob-rgb",
     "watcher-factory-demo",
     "watcher-qrcode-reader",
+    "watcher-speech-recognize",
     "xiaozhi",
   ];
   assert.equal(projects.length, expectedSlugs.length);
@@ -72,7 +73,7 @@ test("repository passes full manifest and entrypoint validation", async () => {
     }
     assert.equal(p.repo_path, `projects/${p.slug}`);
   }
-  assert.equal(totalTargets, 9);
+  assert.equal(totalTargets, 10);
 });
 
 test("custom layout fits exactly on the 32 MiB board and rejects overflow and smaller boards", async () => {
@@ -121,7 +122,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
   const initial = planBuilds({ allProjects: all, changedFiles: null, sha });
   assert.equal(initial.version, "a".repeat(12));
   assert.equal(initial.buildProjects.length, all.length);
-  assert.equal(initial.buildTargets.length, 9);
+  assert.equal(initial.buildTargets.length, 10);
   assert.equal(initial.publish, true);
 
   const singleEdit = planBuilds({
@@ -154,7 +155,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
     eventName: "pull_request",
     sha,
   });
-  assert.equal(sharedEdit.buildTargets.length, 9);
+  assert.equal(sharedEdit.buildTargets.length, 10);
 
   const boardFiltered = planBuilds({
     allProjects: all,
@@ -176,7 +177,7 @@ test("planBuilds handles initial push, code edits, metadata-only edits, shared i
     sha,
   });
   assert.equal(tagged.version, "1.2.3");
-  assert.equal(tagged.buildTargets.length, 9);
+  assert.equal(tagged.buildTargets.length, 10);
   assert.equal(tagged.publish, true);
 });
 
