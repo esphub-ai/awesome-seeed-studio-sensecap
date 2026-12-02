@@ -1,0 +1,26 @@
+{
+  "id": "c567ea1a-d0d1-4714-8a63-d81da84072da",
+  "name": "SenseCAP Watcher QR Code Reader",
+  "description": "EspHub port of Seeed-Studio/SenseCAP-Watcher-Firmware (commit 8e37f7cc) for Seeed Studio SenseCAP Watcher W1-A. Captures live 240x240 JPEG camera frames from the onboard Himax WE2 SSCMA vision coprocessor, displays them centered on the 412x412 circular display via LVGL, and decodes QR codes with quirc, printing decoded payloads to the UART serial console. Requires the onboard Himax SSCMA camera coprocessor with compatible SSCMA firmware.",
+  "boards": [
+    "seeed-studio/sensecap-watcher-w1-a"
+  ],
+  "upstream": "https://github.com/Seeed-Studio/SenseCAP-Watcher-Firmware/tree/8e37f7ccd3d836bb99f483e0f6e74e8252406644/examples/qrcode_reader",
+  "author_id": "seeed-studio",
+  "tags": [
+    "camera",
+    "example"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/qr-wifi.png"
+    },
+    {
+      "file": "images/camera-ready.png"
+    }
+  ]
+}
