@@ -1,0 +1,3 @@
+dependencies:
+  xiaozhi_watcher:
+    path: "${EH_PROJECT_DIR}/xiaozhi_watcher"
