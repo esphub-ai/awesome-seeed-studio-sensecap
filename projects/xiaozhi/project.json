@@ -1,5 +1,5 @@
 {
-  "id": "872e1afb-be9a-40ea-be63-17b84d357503",
+  "id": "a75642a4-3cf4-4cd9-aace-cf740ed79418",
   "name": "XiaoZhi AI Voice Assistant",
   "description": "EspHub port of 78/xiaozhi-esp32 (commit 9f0dafb2) for Seeed Studio SenseCAP Watcher W1-A. Open-source AI voice assistant featuring the 412x412 circular SPD2010 display, rotary knob volume and push-to-talk controls, onboard ES8311/ES7243E audio, offline WakeNet wake word, WS2813 status LED, and onboard Himax SSCMA camera support. Requires binding the device to a Xiaozhi backend service (xiaozhi.me) for cloud AI conversations; imports saved EspHub Wi-Fi credentials on boot and retains the built-in hotspot provisioning portal.",
   "boards": [
@@ -25,5 +25,6 @@
     {
       "file": "images/light-standby.png"
     }
-  ]
+  ],
+  "sync_metadata": false
 }
