@@ -1,7 +1,7 @@
 {
   "id": "a2b8ca15-fa2f-4389-8435-dbd08a414ce5",
   "name": "SenseCAP Watcher Knob RGB",
-  "description": "Run the official Seeed Studio SenseCAP Watcher rotary knob and addressable RGB LED example. Rotate the wheel left or right to cycle the onboard WS2812 LED on GPIO40 through the color spectrum.",
+  "description": "EspHub port of Seeed-Studio/SenseCAP-Watcher-Firmware (commit 8e37f7cc) for Seeed Studio SenseCAP Watcher W1-A. Run the official Seeed Studio SenseCAP Watcher rotary knob and addressable RGB LED example. Rotate the wheel left or right to cycle the onboard WS2812 LED on GPIO40 through the color spectrum.",
   "boards": [
     "seeed-studio/sensecap-watcher-w1-a"
   ],

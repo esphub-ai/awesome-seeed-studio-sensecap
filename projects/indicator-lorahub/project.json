@@ -1,7 +1,7 @@
 {
   "id": "4fa9766f-c885-43d1-bee0-47d3814cceaf",
   "name": "SenseCAP Indicator LoRaWAN Gateway",
-  "description": "Run Seeed Studio’s single-channel LoRaWAN gateway on the SenseCAP Indicator D1L for Meshtastic: configure the SX1262 channel, packet forwarder and Wi-Fi from the touchscreen.",
+  "description": "EspHub port of Seeed-Solution/SenseCAP_Indicator_ESP32 (commit 77edb8d2) for Seeed Studio SenseCAP Indicator D1L for Meshtastic. Run Seeed Studio’s single-channel LoRaWAN gateway on the SenseCAP Indicator D1L for Meshtastic: configure the SX1262 channel, packet forwarder and Wi-Fi from the touchscreen.",
   "boards": [
     "seeed-studio/sensecap-indicator-d1l-for-meshtastic"
   ],
