@@ -1,0 +1,23 @@
+{
+  "id": "4aa238ef-7ee2-4b77-8d16-84a3e91d8b87",
+  "name": "SenseCAP Watcher Speech Recognize",
+  "description": "EspHub port of Seeed-Studio/SenseCAP-Watcher-Firmware (commit 8e37f7cc) for Seeed Studio SenseCAP Watcher W1-A. Offline ESP-SR WakeNet9 wake-word recognition demo listening on the onboard ES7243E microphone for \"Hi ESP\" and \"Computer\" using models stored in a custom 3 MiB model partition. Outputs detection logs over the UART serial console (no on-screen display UI).",
+  "boards": [
+    "seeed-studio/sensecap-watcher-w1-a"
+  ],
+  "upstream": "https://github.com/Seeed-Studio/SenseCAP-Watcher-Firmware/tree/8e37f7ccd3d836bb99f483e0f6e74e8252406644/examples/speech_recognize",
+  "author_id": "seeed-studio",
+  "tags": [
+    "voice",
+    "example"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/startup.png"
+    }
+  ]
+}

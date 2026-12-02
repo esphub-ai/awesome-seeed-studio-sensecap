@@ -22,6 +22,7 @@ EspHub projects and firmware examples for the **Seeed Studio SenseCAP** series (
 | `knob-rgb` | SenseCAP Watcher Knob RGB | `seeed-studio/sensecap-watcher-w1-a` | `a2b8ca15-fa2f-4389-8435-dbd08a414ce5` |
 | `watcher-factory-demo` | SenseCAP Watcher Factory Firmware | `seeed-studio/sensecap-watcher-w1-a` | `baa92c16-04e6-42b5-bb65-882fc182c20b` |
 | `watcher-qrcode-reader` | SenseCAP Watcher QR Code Reader | `seeed-studio/sensecap-watcher-w1-a` | `c567ea1a-d0d1-4714-8a63-d81da84072da` |
+| `watcher-speech-recognize` | SenseCAP Watcher Speech Recognize | `seeed-studio/sensecap-watcher-w1-a` | `4aa238ef-7ee2-4b77-8d16-84a3e91d8b87` |
 | `xiaozhi` | XiaoZhi AI Voice Assistant | `seeed-studio/sensecap-watcher-w1-a` | `872e1afb-be9a-40ea-be63-17b84d357503` |
 
 ## Local Validation & Build
